@@ -9,7 +9,7 @@ const sequence = [
     .map(([mode, category]) => ({game:"Songless", mode, category, url:"https://lessgames.com/songless"})),
   {game:"Bandle", url:"https://bandle.app/menu"},
   {game:"Krillion", url:"https://krillion.io/", review:true, manualNext:true},
-  {game:"Celuj w niszę!", url:"https://wnisze.pl/", review:true}
+  {game:"Celuj w niszę!", url:"https://wnisze.pl/", review:true, manualNext:true}
 ];
 // These games share a single page for all categories. Keep their scoring slots in sequence order.
 function categoryGroup(game, pattern) {
@@ -108,14 +108,15 @@ async function handle(message, sender) {
   const saved = (await chrome.storage.local.get(key))[key] || {index:0, scores:[]};
   let step = sequence[saved.index];
   const archive = home+"?archive=1";
+  const internalHome = sender.url.split(/[?#]/)[0] === home;
   if (message.type === "openArchive" && homePage(sender.url)) {
     await chrome.tabs.update(tab,{url:archive});
     return {ok:true};
   }
-  if (message.type === "archive" && sender.url.split(/[?#]/)[0] === home) {
+  if (message.type === "archive" && internalHome) {
     return finishedPatrols(await chrome.storage.local.get(null)).map(({day,total,limit,isRecord}) => ({day,total,limit,isRecord}));
   }
-  if (message.type === "summary" && homePage(sender.url)) {
+  if (message.type === "summary" && internalHome) {
     const requested = message.day || day;
     return finishedPatrols(await chrome.storage.local.get(null)).find(run => run.day === requested) || null;
   }
