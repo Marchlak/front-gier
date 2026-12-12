@@ -1,6 +1,23 @@
 # Front Gier
 
-Aby uruchomić patrol w Brave lub Chrome, załaduj [dist/](dist/) jako rozpakowane rozszerzenie i kliknij ikonę Front Gier. Kliknięcie otwiera [ekran patrolu](dist/seria/index.html). [Katalog gier](dist/index.html) możesz też otworzyć bezpośrednio w przeglądarce.
+## Instalacja w Brave lub Chrome
+
+1. Rozpakuj ZIP do folderu, który zostawisz na dysku.
+2. Otwórz `brave://extensions` albo `chrome://extensions` i włącz **Tryb programisty**.
+3. Kliknij **Załaduj rozpakowane** i wskaż folder `dist` zawierający `manifest.json`.
+4. Kliknij ikonę **Front Gier** w menu rozszerzeń. Wybierz **Start** i graj w karcie otwartej przez wtyczkę. Ponowne kliknięcie ikony wznawia rozpoczęty patrol.
+
+Przy aktualizacji podmień pliki w tym samym folderze i kliknij **Przeładuj** na karcie rozszerzenia. Odśwież otwarte karty gier.
+
+## Dane i dostęp
+
+Front Gier przechowuje postęp, wyniki oraz pytania i odpowiedzi z Krillion i „Celuj w niszę!” w bieżącym profilu przeglądarki. Wtyczka nie synchronizuje archiwum między urządzeniami. Nie potrzebujesz konta Front Gier, tokenu ani dodatkowego oprogramowania.
+
+Skrypty działają na stronach sześciu gier oraz na stronie patrolu w GitHub Pages. W Songless wtyczka sprawdza wyniki lokalnie, a gdy nie znajdzie kolejnego wyniku, pyta również `api.lessgames.com` o dzisiejsze sesje gry, korzystając z bieżącego logowania. Do odczytu wyników potrzebny jest dostęp do stron gier.
+
+## Pliki projektu
+
+[Katalog gier](dist/index.html) możesz otworzyć bezpośrednio w przeglądarce. Testy przebiegu patrolu uruchom poleceniem `node --test tests/patrol.test.cjs` w katalogu repozytorium.
 
 | Co chcesz zmienić? | Gdzie szukać |
 | --- | --- |
