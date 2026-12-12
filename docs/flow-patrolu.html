@@ -33,7 +33,7 @@
     h1 span {color:var(--peach)}
     .intro {font-size:clamp(1rem,1.4vw,1.17rem); color:var(--muted); margin-top:1.25rem; max-width:32em}
     .example {padding:24px 26px; border:1px solid var(--line); border-top:3px solid var(--mauve); border-radius:14px; background:var(--base)}
-    figcaption, .kicker {font:600 .77rem/1.5 var(--mono); color:var(--mauve); letter-spacing:.04em}
+    figcaption {font:600 .77rem/1.5 var(--mono); color:var(--mauve); letter-spacing:.04em}
     .example h2 {font-size:1.45rem; margin:.6rem 0 1.15rem}
     .tries {list-style:none; padding:0; display:flex; gap:8px; flex-wrap:wrap}
     .tries li {padding:4px 10px; font:600 .88rem/1.6 var(--mono); background:var(--surface); color:var(--muted); border-radius:5px}
@@ -50,7 +50,7 @@
     .flow li:not(:last-child)::after {content:""; position:absolute; left:38px; right:-16px; top:15px; border-top:1px dashed var(--line)}
     h3 {font-size:1.13rem; letter-spacing:-.02em}
     .flow h3 {margin:14px 0 8px}
-    .flow p, .branch p, .note, .wrapup {font-size:.95rem; color:var(--muted)}
+    .flow p, .note, .wrapup {font-size:.95rem; color:var(--muted)}
     strong {color:var(--text)}
     .note {max-width:80ch; margin-top:20px}
     .stage {border-bottom:1px solid var(--line)}
@@ -68,14 +68,6 @@
     .toggle {height:10px; width:10px; margin:auto; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg)}
     details[open] .toggle {transform:rotate(225deg)}
     .stage p {max-width:83ch; padding:0 20px 20px 88px; color:var(--text); font-size:.95rem}
-    .decision {background:var(--base); border:1px solid var(--line); border-radius:14px; overflow:hidden}
-    .question {padding:21px 24px; font-weight:650; border-bottom:1px solid var(--line)}
-    .fork {display:grid; grid-template-columns:.85fr 1.15fr}
-    .branch {padding:22px 24px}
-    .branch + .branch {border-left:1px solid var(--line)}
-    .branch .kicker {color:var(--teal)}
-    .branch + .branch .kicker {color:var(--peach)}
-    .branch h3 {margin:9px 0}
     .wrapup {margin-top:18px; max-width:90ch}
     .sources {border-top:1px solid var(--line); padding:22px 0 42px; color:var(--muted); font-size:.87rem}
     .sources summary {display:list-item; width:fit-content; color:var(--text)}
@@ -103,9 +95,6 @@
       .limit {grid-column:2; grid-row:2}
       .toggle {grid-column:3; grid-row:1}
       .stage p {padding:2px 10px 18px}
-      .fork {grid-template-columns:1fr}
-      .branch + .branch {border:0; border-top:1px solid var(--line)}
-      .branch, .question {padding:18px}
     }
     @media (max-width:360px) {
       .bar {flex-wrap:wrap; padding:8px 0} .mark {width:17px; height:17px}
@@ -115,7 +104,7 @@
 <body>
   <header class="bar">
     <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Front Gier</div>
-    <nav aria-label="Sekcje opisu"><a href="#przebieg">Przebieg</a><a href="#trasa">Gry</a><a href="#final">Finał</a></nav>
+    <nav aria-label="Sekcje opisu"><a href="#przebieg">Przebieg</a><a href="#trasa">Gry</a><a href="#final">Wyniki</a></nav>
   </header>
   <main>
     <section class="hero" aria-labelledby="tytul">
@@ -165,36 +154,21 @@
       </details>
       <details class="stage" style="--ink:var(--pink)">
         <summary><span class="range">17</span><span class="stage-name"><strong>Celuj w niszę!</strong><span>Siedem rund w jednym etapie</span></span><span class="limit"><b>100</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
-        <p>Wtyczka odczytuje ukończone siedem rund z lokalnego zapisu gry. Może też odczytać wynik z ekranu podsumowania. Pierwszy zapis wyniku kończy pomiar czasu patrolu. Przycisk „Podsumowanie” zamyka serię i uruchamia odpowiednią ścieżkę finału.</p>
+        <p>Wtyczka odczytuje ukończone siedem rund z lokalnego zapisu gry. Może też odczytać wynik z ekranu podsumowania. Klikasz „Podsumowanie”, żeby zakończyć patrol i zobaczyć wyniki.</p>
       </details>
       <p class="note"><strong>Jak liczą się punkty?</strong> W pierwszych czterech grach liczy się liczba prób. W trzech grach muzycznych pudło daje 0 pkt. Dwie ostatnie gry mają po siedem rund. W każdej rundzie do przeliczenia wchodzi najwyżej 85 pkt, z wyjątkiem wyniku 100 w Krillion, który liczy się jako 170. Po zsumowaniu siedmiu rund wtyczka przelicza 595 na 100 pkt patrolu i zaokrągla wynik do całości.</p>
     </section>
     <section id="final" class="block" aria-labelledby="final-heading">
-      <div class="heading"><h2 id="final-heading">Co otwiera się na mecie?</h2></div>
-      <div class="decision">
-        <p class="question">Po kliknięciu „Podsumowanie” decyduje czas od pierwszego „Start” do zapisu wyniku 17. etapu. Przerwy wliczają się do czasu.</p>
-        <div class="fork">
-          <div class="branch">
-            <span class="kicker">45 min lub dłużej</span>
-            <h3>Od razu podsumowanie</h3>
-            <p>Widzisz wyniki sześciu gier, sumę punktów, porównanie z poprzednim policzonym patrolem i rekord do tego dnia. Dokładnie 45:00 też prowadzi tutaj.</p>
-          </div>
-          <div class="branch">
-            <span class="kicker">Poniżej 45 min</span>
-            <h3>Najpierw Skrzynka</h3>
-            <p>Klikasz „Otwórz”. Skrzynka pokazuje zdjęcie, a po zakończeniu animacji odlicza 7 sekund i otwiera podsumowanie tego patrolu.</p>
-          </div>
-        </div>
-      </div>
+      <div class="heading"><h2 id="final-heading">Wyniki i archiwum</h2></div>
+      <p class="note">Po zakończeniu patrolu od razu widzisz wyniki sześciu gier, sumę punktów, porównanie z poprzednim patrolem i rekord do tego dnia.</p>
       <p class="wrapup"><strong>Archiwum</strong> pokazuje ukończone patrole od najnowszego. Klikasz datę, żeby otworzyć wyniki gier i trybów. Starszy wpis, w którym brakuje danych do pełnej punktacji, nadal pozwala obejrzeć zapisane wyniki.</p>
     </section>
     <details class="sources">
-      <summary>Źródła w lokalnym projekcie · wersja 1.2.0</summary>
+      <summary>Źródła w lokalnym projekcie</summary>
       <ul>
         <li>Start, etapy i przejścia między grami · <a href="../dist/wtyczka/tlo/worker.js">worker.js</a></li>
         <li>Panel i rozpoznawanie wyników · <a href="../dist/wtyczka/integracje/game.js">game.js</a> · <a href="../dist/wtyczka/integracje/readers.js">readers.js</a></li>
         <li>Punkty, podsumowanie i historia · <a href="../dist/wtyczka/tlo/scoring.js">scoring.js</a> · <a href="../dist/seria/home.js">home.js</a> · <a href="../dist/seria/archive.js">archive.js</a></li>
-        <li>Skrzynka i powrót do podsumowania · <a href="../dist/proby/gry/arcade.js">arcade.js</a> · <a href="../dist/proby/gry/kit.js">kit.js</a></li>
       </ul>
     </details>
   </main>

@@ -53,11 +53,6 @@ function startCountdown(saved) {
 }
 function stageUrl(saved, day) {
   if (sequence[saved.index]) return sequence[saved.index].url;
-  const elapsed = saved.finishedAt-saved.startedAt;
-  if (saved.index === sequence.length && sequence.every((_,i) => Boolean(saved.scores[i])) &&
-      elapsed >= 0 && elapsed < 45*60*1000) {
-    return chrome.runtime.getURL("proby/index.html?day="+day+"#1");
-  }
   return day === localDay() ? home : home+"?day="+day;
 }
 function recordLolProgress(saved, progress) {

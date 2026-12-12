@@ -35,7 +35,7 @@ function loadWorker() {
   return { local, key, home, send, destinations, session, ctx };
 }
 
-test("Wznowienie ostatniej gry czeka na Podsumowanie, a wyniki są dostępne tylko we wtyczce", async () => {
+test("Po krótkim patrolu przycisk Podsumowanie otwiera od razu prywatny wynik", async () => {
   const { local, key, home, send, destinations } = loadWorker();
   const game = "https://wnisze.pl/";
   local[key] = {
@@ -60,13 +60,22 @@ test("Wznowienie ostatniej gry czeka na Podsumowanie, a wyniki są dostępne tyl
   assert.equal(await send(game, "advance"), null);
   assert.equal((await send(home, "archive")).length, 0);
   await send(game, "next");
-  assert.match(destinations.at(-1), /proby\/index\.html/);
+  assert.equal(destinations.at(-1), home);
   assert.equal((await send(home, "summary")).total, 630);
   assert.equal((await send(home + "?archive=1", "archive")).length, 1);
   const site = "https://marchlak.github.io/front-gier/seria/";
   assert.equal(await send(site, "summary"), null);
   assert.equal(await send(site, "archive"), null);
   assert.equal((await send(site, "progress")).inProgress, false);
+});
+
+test("Pominięcie ostatniej gry od razu otwiera podsumowanie i zapisuje patrol", async () => {
+  const { local, key, home, send, destinations } = loadWorker();
+  local[key] = { index: 16, startedAt: Date.now() - 60000, scores: Array(16).fill("Pominięto") };
+  await send("https://wnisze.pl/", "skipGame", { game: "Celuj w niszę!" });
+  assert.deepEqual(destinations, [home]);
+  assert.equal((await send(home, "summary")).total, 0);
+  assert.equal((await send(home, "archive")).length, 1);
 });
 
 test("Jaki to hit? zaczyna odliczanie po komplecie wyników i zachowuje Stop", async () => {
