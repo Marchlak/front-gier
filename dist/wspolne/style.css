@@ -37,10 +37,15 @@ h3{font-size:clamp(1.22rem,1.8vw,1.65rem);letter-spacing:-.055em;margin:4px 0 14
 .status{color:#c9c6d0;gap:7px}
 .status:before{content:"";display:grid;place-content:center;border:1px solid #9995a3;width:12px;height:12px;font:700 11px sans-serif}
 .done .status{color:#a6e3a1}
-.done .status:before{content:"✓";background:#a6e3a1;color:#181825;border-color:#a6e3a1}
+.done .status:before{content:attr(data-znak);background:#a6e3a1;color:#181825;border-color:#a6e3a1}
 #storage-warning{margin-top:18px;color:var(--muted);font-size:.875rem;line-height:1.6}
 @media(max-width:700px){header{height:64px}.brand{font-size:.9rem}.hero{height:340px}.shade{background:linear-gradient(105deg,#17172686,transparent 76%)}#cards{grid-template-columns:1fr;gap:10px}.card{grid-template-columns:93px 1fr;gap:16px}.card .badge{min-height:88px}.info{padding:0}h3{margin-bottom:10px}.progress{gap:7px}.section-head{gap:7px}time{max-width:135px}}
 @media(max-width:370px){main{padding-inline:12px}.progress #segments{display:none}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
 
 @media(max-width:700px){.progress{flex-direction:column;align-items:flex-end;gap:4px}#segments i{width:9px;height:4px}}
+
+.patrol-nav{display:flex;align-items:center;gap:clamp(12px,3vw,36px)}
+.patrol-nav a{color:var(--peach);font-weight:700;text-decoration:none}
+.patrol-nav a:hover,.patrol-nav a:focus-visible{text-decoration:underline}
+@media(max-width:520px){.patrol-nav{align-items:flex-end;flex-direction:column;gap:3px}.patrol-nav time{max-width:none;font-size:.72rem}}

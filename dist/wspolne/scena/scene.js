@@ -101,7 +101,7 @@ function paintBadge(canvas, kind) {
     const palettes={
       jakitohit:["#604255","#f4d8bb"],
       songless:["#385668","#94e2d5"], bandle:["#5f5374","#cba6f7"],
-      moviespot:["#554955","#f3bc91"], metromania:["#344a55","#edbb75"]
+      metromania:["#344a55","#edbb75"]
     };
     const [field,ink]=palettes[kind];
     box(0,0,100,84,field);
@@ -173,17 +173,13 @@ function paintBadge(canvas, kind) {
       poly([[66,18],[69,16],[74,16],[76,18],[69,18]],"#d36b6c");
       poly([[68,23],[77,20],[79,21],[77,25],[72,26],[70,25]],"#324955");
       box(74,22,3,1,"#9ce5df");
-    } else {
-      box(21,33,58,33,"#343641");box(21,32,58,4,ink);
-      poly([[20,29],[76,16],[78,23],[22,36]],"#d3c6ad");
-      for(let i=0;i<5;i++){const x=24+10*i,y=28-i*2.3;poly([[x,y],[x+4,y-1],[x+1,y+6],[x-3,y+7]],"#3b3942")}
-      poly([[45,42],[45,57],[59,49]],ink);
     }
   }
 }
 
 (() => {
   const canvas=document.getElementById("landscape");
+  if (!canvas) return;
   const ctx=canvas.getContext("2d");
   const {box,poly}=brush(ctx);
   const preference=matchMedia("(prefers-reduced-motion: reduce)");

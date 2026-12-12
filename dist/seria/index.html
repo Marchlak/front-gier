@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#181825" />
+    <script defer src="../wspolne/teksty-www.js"></script>
+    <script defer src="../wspolne/teksty.js"></script>
+    <script defer src="../wspolne/napisy-html.js"></script>
+    <title data-tekst="patrol_tytul"></title>
+    <link rel="icon" href="../wspolne/tank.ico" />
+
+    <link rel="stylesheet" href="seria.css" />
+    <script defer src="interfejs.js"></script>
+    <script defer src="scena.js"></script>
+    <script defer src="home.js"></script>
+  </head>
+  <body data-view="start">
+    <canvas id="landscape" aria-hidden="true"></canvas>
+    <div class="light"></div>
+    <nav id="scene-controls" data-aria-tekst="scena_wybor">
+      <button id="squad" data-aria-tekst="scena_patrol">P</button>
+      <button id="heli" data-aria-tekst="scena_heli">H</button>
+      <button id="events" data-aria-tekst="scena_wybuchy">W</button>
+
+      <button id="next" data-aria-tekst="scena_dalej">
+        <svg viewBox="0 0 24 24" class="icon" fill="currentColor">
+          <path d="M4 4v16l12-8zM17 4h3v16h-3z" />
+        </svg>
+      </button>
+    </nav>
+    <div id="tools">
+      <div id="mixer">
+        <button id="audioToggle" type="button" data-aria-tekst="audio_wlacz" aria-pressed="false"></button>
+        <div class="volume">
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="45"
+            id="volume"
+            data-aria-tekst="audio_glosnosc"
+          />
+        </div>
+      </div>
+      <button id="pause" data-aria-tekst="scena_pauza"></button>
+      <button id="full" data-aria-tekst="scena_pelny"></button>
+    </div>
+    <main id="stage">
+      <section class="home" aria-labelledby="title">
+        <h1 id="title" data-aria-tekst="wspolne_marka"></h1>
+        <div class="actions">
+          <button class="primary" data-icon="play" id="start" type="button">
+            <span id="start-label" data-tekst="przycisk_start"></span>
+          </button>
+          <a class="secondary" data-icon="file" id="archive-link" href="archive.html"
+            ><span data-tekst="patrol_archiwum"></span
+          ></a>
+        </div>
+
+        <p id="help" role="status" hidden>
+          <span data-tekst="pomoc_instalacja_poczatek"></span> <code data-tekst="pomoc_katalog"></code
+          ><span data-tekst="pomoc_instalacja_koniec"></span>
+        </p>
+      </section>
+      <section class="sheet" id="summary" hidden aria-labelledby="results-title">
+        <header>
+          <a class="link" data-icon="back" id="back" href="index.html?menu=1"
+            ><span data-tekst="patrol_menu"></span
+          ></a>
+          <a class="link" data-icon="file" id="past" href="archive.html"
+            ><span data-tekst="patrol_archiwum"></span
+          ></a>
+        </header>
+        <div class="intro">
+          <h2 id="results-title" data-tekst="patrol_wynik"></h2>
+          <time></time>
+          <div class="score" id="total"></div>
+          <div class="stats" data-icon="trophy" id="record" hidden><span></span></div>
+          <div class="delta" id="comparison"></div>
+        </div>
+        <div id="results" class="rows"></div>
+      </section>
+    </main>
+  </body>
+</html>

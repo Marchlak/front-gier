@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_wtyczka_nazwa__",
+  "version": "1.3.0",
+  "description": "__MSG_wtyczka_opis__",
+  "permissions": [
+    "storage"
+  ],
+  "action": {
+    "default_title": "__MSG_wtyczka_ikona__"
+  },
+  "background": {
+    "service_worker": "wtyczka/tlo/worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://loldle.net/*",
+        "https://jakitohit.pl/*",
+        "https://lessgames.com/songless*",
+        "https://bandle.app/*",
+        "https://krillion.io/*",
+        "https://wnisze.pl/*"
+      ],
+      "js": [
+        "wspolne/teksty.js",
+        "wtyczka/integracje/readers.js",
+        "wtyczka/integracje/game.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://marchlak.github.io/front-gier/seria/*"
+      ],
+      "js": [
+        "wspolne/teksty.js",
+        "wtyczka/integracje/bridge.js"
+      ]
+    }
+  ],
+  "default_locale": "pl"
+}

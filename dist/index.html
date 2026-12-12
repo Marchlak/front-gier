@@ -4,28 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#181825">
-  <title>Front Gier — codzienny patrol</title>
-  <link rel="icon" href="tank.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="vehicles.js"></script>
-  <script defer src="scene.js"></script>
-  <script defer src="patrol.js"></script>
+  <script defer src="wspolne/teksty-www.js"></script>
+  <script defer src="wspolne/teksty.js"></script>
+  <script defer src="wspolne/napisy-html.js"></script>
+  <title data-tekst="katalog_tytul"></title>
+  <link rel="icon" href="wspolne/tank.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
+  <link rel="stylesheet" href="wspolne/style.css">
+  <script defer src="wspolne/scena/vehicles.js"></script>
+  <script defer src="wspolne/scena/scene.js"></script>
+  <script defer src="katalog/karty.js"></script>
 </head>
 <body>
   <main>
     <header>
-      <div class="brand"><span class="insignia" aria-hidden="true"><i></i><i></i></span> FRONT GIER</div>
-      <time id="date"></time>
+      <div class="brand"><span class="insignia" aria-hidden="true"><i></i><i></i></span> <span data-tekst="wspolne_marka"></span></div>
     </header>
     <section class="hero" aria-labelledby="title">
-      <canvas id="landscape" role="img" aria-label="Pikselowy patrol na tle okopów. W okopie siedzą żołnierze z fajką, szmatką i mapą. Za osmalonymi pniami widać wypalone ruiny, płomienie i unoszący się dym, a niebo od czasu do czasu przecinają świetlne smugi."></canvas>
+      <canvas id="landscape" role="img" data-aria-tekst="katalog_aria_scena"></canvas>
       <div class="shade"></div>
-      <div class="intro"><h1 id="title">Codzienny<br><em>patrol.</em></h1></div>
+      <div class="intro"><h1 id="title"><span data-tekst="wspolne_naglowek_pierwszy"></span><br><em data-tekst="wspolne_naglowek_drugi"></em></h1></div>
     </section>
     <section aria-labelledby="games-title" class="games">
-      <div class="section-head"><h2 id="games-title">Dzisiejsze gry</h2><div class="progress" role="status"><span id="count"></span><span id="segments" aria-hidden="true"></span></div></div>
+      <div class="section-head"><h2 id="games-title" data-tekst="katalog_dzisiejsze"></h2><div class="progress" role="status"><span id="count"></span><span id="segments" aria-hidden="true"></span></div></div>
       <div id="cards"></div>
-      <p id="storage-warning" hidden>Przeglądarka blokuje zapis. Postęp będzie widoczny do zamknięcia tej strony.</p>
+      <p id="storage-warning" hidden data-tekst="katalog_blokada_zapisu"></p>
     </section>
   </main>
 </body>

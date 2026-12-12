@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Jak działa codzienny patrol? · Front Gier</title>
+  <style>
+    :root {
+      --base:#1e1e2e; --mantle:#181825; --crust:#11111b; --surface:#313244;
+      --line:#45475a; --text:#cdd6f4; --muted:#a6adc8; --mauve:#cba6f7;
+      --peach:#fab387; --blue:#89b4fa; --teal:#94e2d5; --yellow:#f9e2af; --pink:#f5c2e7;
+      --sans:"Inter","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+      color-scheme:dark; font-family:var(--sans); background:var(--mantle); color:var(--text);
+    }
+    * {box-sizing:border-box}
+    body {margin:0; line-height:1.55}
+    main, .bar {width:min(1090px,calc(100% - 64px)); margin:auto}
+    .bar {min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:20px; border-bottom:1px solid var(--line)}
+    .brand {display:flex; align-items:center; gap:12px; font-size:.95rem; font-weight:800; letter-spacing:.03em}
+    .mark {width:23px; height:23px; display:grid; grid-template-columns:repeat(2,1fr); gap:3px; transform:rotate(-5deg)}
+    .mark i {background:var(--peach); border-radius:2px}
+    .mark i:last-child {background:var(--teal)}
+    nav {display:flex; flex-wrap:wrap; gap:22px}
+    a {color:var(--blue); text-underline-offset:4px}
+    nav a {color:var(--muted); font-size:.9rem; text-decoration:none; padding:6px 0}
+    a:hover, nav a:hover {color:var(--peach); text-decoration:underline}
+    :focus-visible {outline:3px solid var(--blue); outline-offset:3px}
+    h1,h2,h3,p,ol,ul,figure {margin:0}
+    h1,h2,h3 {line-height:1.12; text-wrap:balance}
+    .hero {display:grid; grid-template-columns:1.2fr 1fr; gap:clamp(28px,6vw,88px); align-items:center; padding:clamp(48px,7vw,86px) 0}
+    h1 {font-size:clamp(2.6rem,5.1vw,4.8rem); letter-spacing:-.06em; font-weight:750}
+    h1 span {color:var(--peach)}
+    .intro {font-size:clamp(1rem,1.4vw,1.17rem); color:var(--muted); margin-top:1.25rem; max-width:32em}
+    .example {padding:24px 26px; border:1px solid var(--line); border-top:3px solid var(--mauve); border-radius:14px; background:var(--base)}
+    figcaption, .kicker {font:600 .77rem/1.5 var(--mono); color:var(--mauve); letter-spacing:.04em}
+    .example h2 {font-size:1.45rem; margin:.6rem 0 1.15rem}
+    .tries {list-style:none; padding:0; display:flex; gap:8px; flex-wrap:wrap}
+    .tries li {padding:4px 10px; font:600 .88rem/1.6 var(--mono); background:var(--surface); color:var(--muted); border-radius:5px}
+    .tries .success {color:var(--crust); background:var(--teal)}
+    .example p {margin-top:14px; font-size:.94rem; color:var(--muted)}
+    .example strong {color:var(--text)}
+    .block {scroll-margin-top:24px; padding:32px 0 40px; border-top:1px solid var(--line)}
+    .heading {display:flex; justify-content:space-between; align-items:baseline; gap:18px; margin-bottom:22px}
+    h2 {font-size:clamp(1.65rem,3vw,2.4rem); letter-spacing:-.04em}
+    .meta {font:500 .84rem/1.5 var(--mono); color:var(--muted)}
+    .flow {list-style:none; padding:0; display:grid; grid-template-columns:repeat(4,1fr); gap:24px; counter-reset:steps}
+    .flow li {counter-increment:steps; position:relative}
+    .flow li::before {content:counter(steps); display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--teal); border-radius:50%; color:var(--teal); font:700 .88rem var(--mono)}
+    .flow li:not(:last-child)::after {content:""; position:absolute; left:38px; right:-16px; top:15px; border-top:1px dashed var(--line)}
+    h3 {font-size:1.13rem; letter-spacing:-.02em}
+    .flow h3 {margin:14px 0 8px}
+    .flow p, .branch p, .note, .wrapup {font-size:.95rem; color:var(--muted)}
+    strong {color:var(--text)}
+    .note {max-width:80ch; margin-top:20px}
+    .stage {border-bottom:1px solid var(--line)}
+    .stage:first-of-type {border-top:1px solid var(--line)}
+    summary {cursor:pointer}
+    .stage summary {padding:15px 8px; display:grid; grid-template-columns:66px 1fr auto 24px; align-items:center; gap:14px; list-style:none}
+    summary::-webkit-details-marker {display:none}
+    .stage summary:hover, .stage[open] {background:var(--base)}
+    .range {font:600 .82rem var(--mono); color:var(--ink); border-left:3px solid var(--ink); padding-left:9px}
+    .stage-name {display:grid; gap:2px}
+    .stage-name strong {font-size:1.13rem}
+    .stage-name span {color:var(--muted); font-size:.88rem}
+    .limit {color:var(--muted); white-space:nowrap; font:500 .82rem/1.5 var(--mono)}
+    .limit b {color:var(--ink)}
+    .toggle {height:10px; width:10px; margin:auto; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg)}
+    details[open] .toggle {transform:rotate(225deg)}
+    .stage p {max-width:83ch; padding:0 20px 20px 88px; color:var(--text); font-size:.95rem}
+    .decision {background:var(--base); border:1px solid var(--line); border-radius:14px; overflow:hidden}
+    .question {padding:21px 24px; font-weight:650; border-bottom:1px solid var(--line)}
+    .fork {display:grid; grid-template-columns:.85fr 1.15fr}
+    .branch {padding:22px 24px}
+    .branch + .branch {border-left:1px solid var(--line)}
+    .branch .kicker {color:var(--teal)}
+    .branch + .branch .kicker {color:var(--peach)}
+    .branch h3 {margin:9px 0}
+    .wrapup {margin-top:18px; max-width:90ch}
+    .sources {border-top:1px solid var(--line); padding:22px 0 42px; color:var(--muted); font-size:.87rem}
+    .sources summary {display:list-item; width:fit-content; color:var(--text)}
+    .sources ul {margin-top:12px; padding-left:20px}
+    .sources li {margin:5px 0}
+    @media (max-width:800px) {
+      .hero {grid-template-columns:1fr 1fr; gap:22px}
+      .flow {grid-template-columns:1fr 1fr; row-gap:24px}
+      .flow li:nth-child(2)::after {display:none}
+    }
+    @media (max-width:640px) {
+      main, .bar {width:calc(100% - 32px)}
+      .bar {min-height:58px; gap:12px}
+      .brand {gap:7px} nav {gap:11px} nav a {font-size:.8rem}
+      .hero {grid-template-columns:1fr; padding:36px 0 26px}
+      .example {padding:18px}
+      .heading {align-items:start; flex-direction:column; gap:6px}
+      .flow {grid-template-columns:1fr; gap:0}
+      .flow li {padding:0 0 18px 44px}
+      .flow li::before {position:absolute; left:0; top:0}
+      .flow li:not(:last-child)::after {display:block; border:0; border-left:1px dashed var(--line); top:34px; bottom:4px; left:15px; right:auto}
+      .flow h3 {padding-top:4px; margin:0 0 6px}
+      .flow li:last-child {padding-bottom:0}
+      .stage summary {grid-template-columns:49px 1fr 16px; gap:4px 9px; padding:13px 3px}
+      .limit {grid-column:2; grid-row:2}
+      .toggle {grid-column:3; grid-row:1}
+      .stage p {padding:2px 10px 18px}
+      .fork {grid-template-columns:1fr}
+      .branch + .branch {border:0; border-top:1px solid var(--line)}
+      .branch, .question {padding:18px}
+    }
+    @media (max-width:360px) {
+      .bar {flex-wrap:wrap; padding:8px 0} .mark {width:17px; height:17px}
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Front Gier</div>
+    <nav aria-label="Sekcje opisu"><a href="#przebieg">Przebieg</a><a href="#trasa">Gry</a><a href="#final">Finał</a></nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="tytul">
+      <div>
+        <h1 id="tytul">Jak działa<br><span>codzienny patrol?</span></h1>
+        <p class="intro">Ty rozwiązujesz dzienne zagadki. Wtyczka prowadzi Cię przez sześć gier w jednej karcie, odczytuje wyniki i składa je w podsumowanie dnia.</p>
+      </div>
+      <figure class="example">
+        <figcaption>Przykład · etap 02 z 17</figcaption>
+        <h2>LoLdle · Cytat</h2>
+        <ol class="tries" aria-label="Przykładowe próby"><li>1 ×</li><li>2 ×</li><li class="success">3 ✓</li></ol>
+        <p>Rozpoznajesz Ahri za trzecim razem. Wtyczka zapisuje <strong>„Ahri · próby: 3”</strong>, co daje <strong>14 z 20 pkt</strong>. Klikasz „Dalej”, żeby otworzyć następny nieukończony tryb, albo wybierasz go w samym LoLdle.</p>
+      </figure>
+    </section>
+    <section id="przebieg" class="block" aria-labelledby="start-heading">
+      <div class="heading"><h2 id="start-heading">Od startu do następnej zagadki</h2></div>
+      <ol class="flow">
+        <li><h3>Uruchamiasz patrol</h3><p>Klikasz ikonę rozszerzenia i „Start”. Na stronie katalogu do tego samego startu prowadzi „Graj po kolei”.</p></li>
+        <li><h3>Grasz w jednej karcie</h3><p>Wtyczka otwiera bieżący etap i pokazuje jego nazwę w lewym dolnym rogu. Odpowiedzi wpisujesz w samej grze.</p></li>
+        <li><h3>Gra ujawnia wynik</h3><p>Wtyczka sprawdza ekran lub zapis gry mniej więcej co 0,9 s. Gdy rozpozna zakończenie, zapisuje wynik przy tym etapie.</p></li>
+        <li><h3>Przechodzisz dalej</h3><p>W LoLdle odliczanie rusza po ukończeniu pięciu trybów i zatwierdzeniu odpowiedzi bonusowej w Splash, a w Songless po ukończeniu pięciu kategorii. Gdy ruszy licznik, masz 10 s do przejścia dalej. „Stop” zatrzymuje przejście. Kiedy chcesz kontynuować, klikasz „Dalej”.</p></li>
+      </ol>
+      <p class="note"><strong>Po przerwie</strong> ponownie klikasz „Start”. Tego samego dnia wracasz do zapisanego etapu. Jeśli zatrzymasz odliczanie, „Dalej” czeka na Ciebie także po odświeżeniu strony. Nowy dzień ma osobny zapis w tej przeglądarce.</p>
+    </section>
+    <section id="trasa" class="block" aria-labelledby="route-heading">
+      <div class="heading"><h2 id="route-heading">Kolejność gier</h2><span class="meta">17 etapów · maksymalnie 630 pkt</span></div>
+      <details class="stage" style="--ink:var(--mauve)">
+        <summary><span class="range">01–05</span><span class="stage-name"><strong>LoLdle</strong><span>Klasyczny → Cytat → Umiejętność → Emotikony → Splash</span></span><span class="limit"><b>100</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
+        <p>Wtyczka czeka na ekran ukończenia z nazwą bohatera i liczbą prób. Za pierwszą próbę dostajesz 20 pkt, za drugą 17, a za trzecią 14. Między trybami przechodzisz samodzielnie. W Splash wybierasz nazwę skórki i zatwierdzasz ją przyciskiem „Zgadnij”. Gdy masz wyniki wszystkich pięciu trybów i gra pokaże wynik bonusu, patrol odlicza 10 sekund do „Jaki to hit?”. Liczy się także błędna odpowiedź bonusowa.</p>
+      </details>
+      <details class="stage" style="--ink:var(--peach)">
+        <summary><span class="range">06–09</span><span class="stage-name"><strong>Jaki to hit?</strong><span>Hip-Hop/Rap → Pop → Rock → Wszystkie</span></span><span class="limit"><b>80</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
+        <p>Wtyczka wybiera kafelek gatunku i odczytuje z niego numer udanej próby albo „Pudło”. Jeśli masz włączony filtr „Tylko polskie”, panel poprosi o jego wyłączenie. Po kategorii „Wszystkie” patrol przechodzi do Songless.</p>
+      </details>
+      <details class="stage" style="--ink:var(--blue)">
+        <summary><span class="range">10–14</span><span class="stage-name"><strong>Songless</strong><span>Top Hits, Pop, Rock, Hip Hop, EDM</span></span><span class="limit"><b>100</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
+        <p>Sam wybierasz kategorie i kolejność gry. Patrol zapisuje wynik każdego gatunku i pokazuje, ile z pięciu kategorii masz już za sobą. Po ostatnim wyniku zaczyna odliczać 10 sekund do Bandle.</p>
+      </details>
+      <details class="stage" style="--ink:var(--teal)">
+        <summary><span class="range">15</span><span class="stage-name"><strong>Bandle</strong><span>Jedna dzienna piosenka</span></span><span class="limit"><b>50</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
+        <p>Z menu wtyczka otwiera tryb Daily. Po rozgrywce odczytuje dzisiejszy wynik z lokalnego zapisu Bandle. Zapisuje numer udanej próby albo pudło. Po 10 sekundach otwiera Krillion.</p>
+      </details>
+      <details class="stage" style="--ink:var(--yellow)">
+        <summary><span class="range">16</span><span class="stage-name"><strong>Krillion</strong><span>Siedem rund w jednym etapie</span></span><span class="limit"><b>200</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
+        <p>Po siódmej rundzie może pojawić się prośba o kliknięcie „SURFACE ▲”. Wtyczka odczytuje wynik zakończonej gry lub dzisiejszy wpis w historii. W podsumowaniu możesz rozwinąć siedem pytań, swoje odpowiedzi i punkty gry za każdą rundę. Nagłówek karty pokazuje punkty patrolu. Po zapisie wyniku rusza 10-sekundowe odliczanie do „Celuj w niszę!”.</p>
+      </details>
+      <details class="stage" style="--ink:var(--pink)">
+        <summary><span class="range">17</span><span class="stage-name"><strong>Celuj w niszę!</strong><span>Siedem rund w jednym etapie</span></span><span class="limit"><b>100</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
+        <p>Wtyczka odczytuje ukończone siedem rund z lokalnego zapisu gry. Może też odczytać wynik z ekranu podsumowania. Pierwszy zapis wyniku kończy pomiar czasu patrolu. Przycisk „Podsumowanie” zamyka serię i uruchamia odpowiednią ścieżkę finału.</p>
+      </details>
+      <p class="note"><strong>Jak liczą się punkty?</strong> W pierwszych czterech grach liczy się liczba prób. W trzech grach muzycznych pudło daje 0 pkt. Dwie ostatnie gry mają po siedem rund. W każdej rundzie do przeliczenia wchodzi najwyżej 85 pkt, z wyjątkiem wyniku 100 w Krillion, który liczy się jako 170. Po zsumowaniu siedmiu rund wtyczka przelicza 595 na 100 pkt patrolu i zaokrągla wynik do całości.</p>
+    </section>
+    <section id="final" class="block" aria-labelledby="final-heading">
+      <div class="heading"><h2 id="final-heading">Co otwiera się na mecie?</h2></div>
+      <div class="decision">
+        <p class="question">Po kliknięciu „Podsumowanie” decyduje czas od pierwszego „Start” do zapisu wyniku 17. etapu. Przerwy wliczają się do czasu.</p>
+        <div class="fork">
+          <div class="branch">
+            <span class="kicker">45 min lub dłużej</span>
+            <h3>Od razu podsumowanie</h3>
+            <p>Widzisz wyniki sześciu gier, sumę punktów, porównanie z poprzednim policzonym patrolem i rekord do tego dnia. Dokładnie 45:00 też prowadzi tutaj.</p>
+          </div>
+          <div class="branch">
+            <span class="kicker">Poniżej 45 min</span>
+            <h3>Najpierw Skrzynka</h3>
+            <p>Klikasz „Otwórz”. Skrzynka pokazuje zdjęcie, a po zakończeniu animacji odlicza 7 sekund i otwiera podsumowanie tego patrolu.</p>
+          </div>
+        </div>
+      </div>
+      <p class="wrapup"><strong>Archiwum</strong> pokazuje ukończone patrole od najnowszego. Klikasz datę, żeby otworzyć wyniki gier i trybów. Starszy wpis, w którym brakuje danych do pełnej punktacji, nadal pozwala obejrzeć zapisane wyniki.</p>
+    </section>
+    <details class="sources">
+      <summary>Źródła w lokalnym projekcie · wersja 1.2.0</summary>
+      <ul>
+        <li>Start, etapy i przejścia między grami · <a href="../dist/wtyczka/tlo/worker.js">worker.js</a></li>
+        <li>Panel i rozpoznawanie wyników · <a href="../dist/wtyczka/integracje/game.js">game.js</a> · <a href="../dist/wtyczka/integracje/readers.js">readers.js</a></li>
+        <li>Punkty, podsumowanie i historia · <a href="../dist/wtyczka/tlo/scoring.js">scoring.js</a> · <a href="../dist/seria/home.js">home.js</a> · <a href="../dist/seria/archive.js">archive.js</a></li>
+        <li>Skrzynka i powrót do podsumowania · <a href="../dist/proby/gry/arcade.js">arcade.js</a> · <a href="../dist/proby/gry/kit.js">kit.js</a></li>
+      </ul>
+    </details>
+  </main>
+</body>
+</html>
