@@ -47,18 +47,22 @@ function lolResult(step) {
 function hitResult(step) {
   const filter = [...document.querySelectorAll("label")].find(label => label.textContent.includes("Tylko polskie"));
   if (filter?.querySelector("input")?.checked) return {hint:tekst("panel_tylko_polskie")};
-  const tile = [...document.querySelectorAll("button[aria-pressed]")].find(button =>
-    button.firstElementChild?.textContent.includes(step.mode));
-  if (!tile) return;
-  const status = tile.lastElementChild?.textContent || "";
-  const won = status.match(/✓\s*(\d+)\./);
-  if (tile.getAttribute("aria-pressed") !== "true") { tile.click(); return; }
-  const score = won ? won[1]+"/6" : status.includes("Pudło") ? "Pudło · 6 prób" : null;
-  if (!score) return;
-  const title = document.querySelector("main h2.hero-rise");
-  const song = title?.textContent.trim();
-  const artist = title?.nextElementSibling?.querySelector("span")?.textContent.trim();
-  return [score, song && [song,artist].filter(Boolean).join(" — ")].filter(Boolean).join(" · ").slice(0,300);
+  const songs = {};
+  const tiles = [...document.querySelectorAll("button[aria-pressed]")];
+  for (const mode of step.remaining) {
+    const tile = tiles.find(button => button.firstElementChild?.textContent.includes(mode));
+    if (!tile) continue;
+    const status = tile.lastElementChild?.textContent || "";
+    const won = status.match(/✓\s*([1-6])\./);
+    const score = won ? won[1]+"/6" : status.includes("Pudło") ? "Pudło · 6 prób" : null;
+    if (!score) continue;
+    // The title on the page belongs only to the selected category.
+    const title = tile.getAttribute("aria-pressed") === "true" && document.querySelector("main h2.hero-rise");
+    const song = title && title.textContent.trim();
+    const artist = song && title.nextElementSibling?.querySelector("span")?.textContent.trim();
+    songs[mode] = [score, song && [song,artist].filter(Boolean).join(" — ")].filter(Boolean).join(" · ").slice(0,300);
+  }
+  if (Object.keys(songs).length) return {songs};
 }
 function songScore(session) {
   if (!["won","lost"].includes(session?.state)) return;
@@ -114,9 +118,17 @@ async function songResults(step) {
   }
   if (Object.keys(scores).length) return {songs:scores};
 }
-let bandleFinishedAt;
+function bandleRecapPage() {
+  // The progress container describes the current page. Its buttons list every page, even the last one.
+  for (const bar of document.querySelectorAll("#root div[aria-label]")) {
+    const page = bar.getAttribute("aria-label").match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+    if (!page || !bar.getClientRects().length || !bar.querySelector("button[aria-label]")) continue;
+    const current = Number(page[1]);
+    const total = Number(page[2]);
+    if (current > 0 && current <= total) return {current,total};
+  }
+}
 function bandleSong() {
-  if (location.pathname !== "/post-game") return;
   for (const block of document.querySelectorAll("#root div[aria-label]")) {
     const label = block.getAttribute("aria-label")?.trim();
     const lines = [...block.children].map(node => node.innerText?.trim()).filter(Boolean);
@@ -126,23 +138,28 @@ function bandleSong() {
     if (label && lines.includes(label)) return label;
   }
 }
-function bandleResult() {
-  const status = stored("status");
-  if (status?.day !== gameDate() || status.isDaily === false || !(status.win || status.loose)) {
-    if (location.pathname === "/menu") {
-      const daily = document.querySelector('img[src*="/ui/menu/daily."]')?.closest('[role="button"],button');
-      daily?.click();
+function bandleResult(step) {
+  const path = location.pathname.replace(/\/$/,"");
+  if (path === "/menu" && !step.openedDaily) {
+    const daily = document.querySelector('img[src*="/ui/menu/daily."]')?.closest('[role="button"],button');
+    if (daily) {
+      step.openedDaily = true;
+      daily.click();
     }
     return;
   }
+  if (path !== "/post-game") return;
+  const status = stored("status");
+  if (status?.day !== gameDate() || status.isDaily === false || !(status.win || status.loose)) return;
   const limit = status.guesses?.length-1;
   if (!(limit > 0) || !Number.isInteger(status.step)) return;
+  const page = bandleRecapPage();
+  if (!page) return;
+  // The first page shows the song. A fast click can take us past the stats page between polls.
+  if (page.current === 1) step.bandleSong = bandleSong() || step.bandleSong;
+  if (page.current < 3) return;
   const score = status.win ? status.step+"/"+limit : "Pudło · "+limit+" prób";
-  const song = bandleSong();
-  if (song) return (score+" · "+song).slice(0,300);
-  // Bandle saves the outcome just before rendering the song on its reveal screen.
-  bandleFinishedAt ??= Date.now();
-  if (Date.now()-bandleFinishedAt >= 8000) return score;
+  return step.bandleSong ? (score+" · "+step.bandleSong).slice(0,300) : score;
 }
 function krillResultData(results) {
   if (!Array.isArray(results) || results.length !== 7 ||

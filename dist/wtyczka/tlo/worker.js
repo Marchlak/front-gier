@@ -4,16 +4,22 @@ const lolSteps = [["classic","Klasyczny"],["quote","Cytat"],["ability","Umiejęt
   .map(([path, mode]) => ({game:"LoLdle", mode, url:"https://loldle.net/"+path, splashBonus:path === "splash"}));
 const sequence = [
   ...lolSteps,
-  ...["Hip-Hop/Rap","Pop","Rock","Wszystkie"].map(mode => ({game:"Jaki to hit?", mode, url:"https://jakitohit.pl/"})),
+  ...["Hip-Hop/Rap","Pop","Rock","Wszystkie"].map(mode => ({game:"Jaki to hit?", mode, category:mode, url:"https://jakitohit.pl/"})),
   ...[["Top Hits",0],["Pop",3],["Rock",1],["Hip Hop",2],["EDM",4]]
     .map(([mode, category]) => ({game:"Songless", mode, category, url:"https://lessgames.com/songless"})),
   {game:"Bandle", url:"https://bandle.app/menu"},
-  {game:"Krillion", url:"https://krillion.io/", review:true},
+  {game:"Krillion", url:"https://krillion.io/", review:true, manualNext:true},
   {game:"Celuj w niszę!", url:"https://wnisze.pl/", review:true}
 ];
-const songSteps = sequence.filter(step => step.game === "Songless");
-const songStart = sequence.indexOf(songSteps[0]);
-const songEnd = songStart+songSteps.length-1;
+// These games share a single page for all categories. Keep their scoring slots in sequence order.
+function categoryGroup(game, pattern) {
+  const steps = sequence.filter(step => step.game === game);
+  return {steps, start:sequence.indexOf(steps[0]), pattern};
+}
+const categoryGroups = {
+  "Jaki to hit?":categoryGroup("Jaki to hit?", /^(?:[1-6]\/6|Pudło)(?: · |$)/),
+  Songless:categoryGroup("Songless", /^(?:[1-5]\/5|Pudło)(?: · |$)/)
+};
 const home = chrome.runtime.getURL("seria/index.html");
 const publicHome = "https://marchlak.github.io/front-gier/seria/";
 chrome.action.onClicked.addListener(() => chrome.tabs.create({url:home+"?resume=1"}));
@@ -32,7 +38,7 @@ function nextIndex(saved) {
 // LoLdle modes are chosen manually. A null deadline means the player pressed Stop.
 function startCountdown(saved) {
   const nextStep = sequence[nextIndex(saved)];
-  if (!nextStep || nextStep.game === "LoLdle" || saved.advanceAt !== undefined) return false;
+  if (sequence[saved.index].manualNext || !nextStep || nextStep.game === "LoLdle" || saved.advanceAt !== undefined) return false;
   saved.advanceAt = Date.now() + 10_000;
   return true;
 }
@@ -58,14 +64,15 @@ function recordLolProgress(saved, progress) {
   }
   return changed;
 }
-async function songState(saved, key, day, scores = {}) {
+async function categoryState(saved, key, day, group, scores = {}) {
+  const {steps,start,pattern} = group;
   let changed = false;
   const remaining = [];
-  for (const [offset,step] of songSteps.entries()) {
-    const index = songStart+offset;
+  for (const [offset,step] of steps.entries()) {
+    const index = start+offset;
     if (saved.scores[index]) continue;
     const score = scores?.[step.category];
-    if (typeof score === "string" && /^(?:[1-5]\/5|Pudło)(?: · |$)/.test(score) && score.length <= 300) {
+    if (typeof score === "string" && pattern.test(score) && score.length <= 300) {
       saved.scores[index] = score;
       changed = true;
     } else {
@@ -73,7 +80,7 @@ async function songState(saved, key, day, scores = {}) {
     }
   }
   const done = remaining.length === 0;
-  const index = done ? songEnd : songStart+songSteps.findIndex(step => step.category === remaining[0]);
+  const index = done ? start+steps.length-1 : start+steps.findIndex(step => step.category === remaining[0]);
   // Old versions kept a separate countdown on each completed category.
   if (saved.index !== index || (!done && saved.advanceAt !== undefined)) {
     saved.index = index;
@@ -82,9 +89,9 @@ async function songState(saved, key, day, scores = {}) {
   }
   if (done && startCountdown(saved)) changed = true;
   if (changed) await chrome.storage.local.set({[key]:saved});
-  const total = songSteps.length;
+  const total = steps.length;
   const progress = "Kategorie "+(total-remaining.length)+"/"+total;
-  return {game:"Songless",url:songSteps[0].url,day,index,remaining,progress,
+  return {game:steps[0].game,url:steps[0].url,day,index,remaining,progress,
     savedScore:done ? progress : null,advanceAt:saved.advanceAt};
 }
 function validAnswers(answers) {
@@ -127,8 +134,9 @@ async function handle(message, sender) {
         delete saved.advanceAt;
       }
     } else {
-      if (step.game === "Songless") saved.index = songStart;
-      while (sequence[saved.index] && saved.scores[saved.index]) saved.index++;
+      const group = categoryGroups[step.game];
+      if (group) saved.index = group.start;
+      while (sequence[saved.index] && !sequence[saved.index].manualNext && saved.scores[saved.index]) saved.index++;
       delete saved.advanceAt;
     }
     await chrome.storage.local.set({[key]:saved});
@@ -143,8 +151,9 @@ async function handle(message, sender) {
   // On same-document navigation sender.url can still point to the previous mode.
   if (["LoLdle","Bandle"].includes(step.game) && typeof message.path === "string") source.pathname = message.path;
   const path = source.pathname.replace(/\/$/,"");
-  // Older versions could start the timer after a mode or before the Splash bonus was answered.
-  if (step.game === "LoLdle" && saved.advanceAt !== undefined && nextIndex(saved) < lolSteps.length) {
+  // Discard timers from older versions, including an already expired Krillion countdown.
+  if (saved.advanceAt !== undefined &&
+      (step.manualNext || (step.game === "LoLdle" && nextIndex(saved) < lolSteps.length))) {
     delete saved.advanceAt;
     await chrome.storage.local.set({[key]:saved});
   }
@@ -174,11 +183,15 @@ async function handle(message, sender) {
   const inStage = step.game === "Bandle" ? ["/menu","/daily","/game","/post-game"].includes(path) : path === new URL(step.url).pathname.replace(/\/$/,"");
   const savedScore = saved.scores[saved.index];
   if (!inStage) return null;
-  if (step.game === "Songless") {
-    if (message.type === "state") return songState(saved,key,day);
-    if (message.type === "songResults" && message.day === day) return songState(saved,key,day,message.songs);
-    if (message.type === "result" || saved.index !== songEnd ||
-        !songSteps.every((_,i) => Boolean(saved.scores[songStart+i]))) return null;
+  const group = categoryGroups[step.game];
+  if (group) {
+    if (message.type === "state") return categoryState(saved,key,day,group);
+    if (message.type === "songResults" && message.day === day) {
+      return categoryState(saved,key,day,group,message.songs);
+    }
+    // Reject individual results and stale navigation from older versions until the group is complete.
+    if (message.type === "result" || saved.index !== group.start+group.steps.length-1 ||
+        !group.steps.every((_,i) => Boolean(saved.scores[group.start+i]))) return null;
   }
   if (message.type === "state") {
     if (savedScore && startCountdown(saved)) await chrome.storage.local.set({[key]:saved});

@@ -4,14 +4,54 @@ async function playStage(step, signal) {
   const host = document.createElement("aside");
   const root = host.attachShadow({mode:"closed"});
   const style = document.createElement("style");
-  style.textContent = `:host{all:initial;position:fixed;bottom:12px;left:12px;z-index:2147483646}
-    div{display:flex;align-items:center;gap:12px;max-width:85vw;padding:9px 13px;border:1px solid #585b70;border-radius:8px;
-    background:#181825;color:#cdd6f4;font:14px/1.35 system-ui,sans-serif;box-shadow:0 2px 12px #1117}
-    button{border:0;border-radius:5px;background:#fab387;color:#181825;padding:7px 12px;font:700 14px system-ui;cursor:pointer}`;
+  style.textContent = `
+    :host {
+      all:initial; position:fixed; bottom:12px; left:12px; z-index:2147483646;
+      --mono:"JetBrains Mono","DejaVu Sans Mono",monospace;
+    }
+    div {
+      box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:7px;
+      max-width:calc(100vw - 24px); max-height:calc(100dvh - 28px); overflow:auto;
+      padding:8px 11px; background:#171526; color:#fff2d6;
+      border:2px solid #b68b65; outline:2px solid #161322;
+      box-shadow:inset 0 0 0 2px #382e3f, 0 4px 0 2px #141223;
+      font:600 13px/1.45 var(--mono);
+    }
+    span { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+    span:not(:only-child) { flex-basis:14em; }
+    footer { display:flex; gap:7px; flex-wrap:wrap; }
+    strong {
+      color:#ffb65c; text-transform:uppercase; letter-spacing:.04em;
+      white-space:nowrap; text-shadow:1px 2px #842f2b;
+    }
+    strong::before {
+      content:""; display:inline-block; width:15px; height:15px; margin-right:7px;
+      vertical-align:-2px; background:currentColor;
+      clip-path:polygon(40% 0,60% 0,60% 20%,67% 20%,67% 33%,100% 33%,100% 47%,
+        87% 47%,87% 60%,73% 60%,73% 80%,80% 80%,80% 100%,67% 100%,67% 93%,
+        53% 93%,53% 80%,47% 80%,47% 93%,33% 93%,33% 100%,20% 100%,20% 80%,
+        27% 80%,27% 60%,13% 60%,13% 47%,0 47%,0 33%,33% 33%,33% 20%,40% 20%);
+    }
+    button {
+      border:2px solid #161424; background:#29263e; color:#ffe9ca;
+      box-shadow:0 2px #10101b,inset 0 2px #fff4,inset 0 -3px #10121e43;
+      padding:7px 10px; font:800 13px var(--mono); text-transform:uppercase; cursor:pointer;
+    }
+    button:last-child { background:#ffaf50; color:#22192b; }
+    button:enabled:hover { filter:brightness(1.14); }
+    button:enabled:active { transform:translateY(2px); }
+    button:focus-visible { outline:2px solid white; outline-offset:1px; }
+    button:disabled { opacity:.65; cursor:wait; }
+    @media (max-width:560px) { span:not(:only-child) { flex-basis:100%; } }
+  `;
   const panel = document.createElement("div");
   const label = document.createElement("span");
   function showStage() {
-    label.textContent = [tekst("panel_patrol"), nazwaGry(step.game), step.progress ? opisWyniku(step.game, step.progress) : nazwaTrybu(step.mode)].filter(Boolean).join(tekst("wspolne_separator"));
+    const patrol = document.createElement("strong");
+    patrol.textContent = tekst("panel_patrol");
+    const mode = step.progress ? opisWyniku(step.game, step.progress) : nazwaTrybu(step.mode);
+    const separator = tekst("wspolne_separator");
+    label.replaceChildren(patrol, separator + [nazwaGry(step.game), mode].filter(Boolean).join(separator));
   }
   showStage();
   panel.append(label);
@@ -74,11 +114,14 @@ async function playStage(step, signal) {
     stop.addEventListener("click",event => {
       if (event.isTrusted && !stop.disabled) void act("stop");
     });
-    panel.append(stop,next);
+    const controls = document.createElement("footer");
+    controls.append(stop,next);
+    panel.append(controls);
     render();
   }
   if (step.savedScore && !step.waitingForBonus) { review(step.savedScore,step.advanceAt); return; }
   let lastAnswers = "";
+  let showingHint = false;
   async function check() {
     if (signal.aborted) return;
     try {
@@ -97,7 +140,13 @@ async function playStage(step, signal) {
         if (step.savedScore) { review(step.savedScore,step.advanceAt); return; }
         showStage();
       }
-      if (result?.hint) label.textContent = result.hint;
+      if (result?.hint) {
+        label.textContent = result.hint;
+        showingHint = true;
+      } else if (showingHint) {
+        showStage();
+        showingHint = false;
+      }
       if (typeof result === "string" || result?.score) {
         const payload = typeof result === "string" ? {score:result} : result;
         const response = await message("result",payload);

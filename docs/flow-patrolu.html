@@ -136,7 +136,7 @@
         <li><h3>Uruchamiasz patrol</h3><p>Klikasz ikonę rozszerzenia i „Start”. Na stronie katalogu do tego samego startu prowadzi „Graj po kolei”.</p></li>
         <li><h3>Grasz w jednej karcie</h3><p>Wtyczka otwiera bieżący etap i pokazuje jego nazwę w lewym dolnym rogu. Odpowiedzi wpisujesz w samej grze.</p></li>
         <li><h3>Gra ujawnia wynik</h3><p>Wtyczka sprawdza ekran lub zapis gry mniej więcej co 0,9 s. Gdy rozpozna zakończenie, zapisuje wynik przy tym etapie.</p></li>
-        <li><h3>Przechodzisz dalej</h3><p>W LoLdle odliczanie rusza po ukończeniu pięciu trybów i zatwierdzeniu odpowiedzi bonusowej w Splash, a w Songless po ukończeniu pięciu kategorii. Gdy ruszy licznik, masz 10 s do przejścia dalej. „Stop” zatrzymuje przejście. Kiedy chcesz kontynuować, klikasz „Dalej”.</p></li>
+        <li><h3>Przechodzisz dalej</h3><p>W LoLdle odliczanie rusza po ukończeniu pięciu trybów i zatwierdzeniu odpowiedzi bonusowej w Splash, w „Jaki to hit?” po czterech kategoriach, a w Songless po pięciu. Gdy ruszy licznik, masz 10 s do przejścia dalej. „Stop” zatrzymuje przejście. Kiedy chcesz kontynuować, klikasz „Dalej”.</p></li>
       </ol>
       <p class="note"><strong>Po przerwie</strong> ponownie klikasz „Start”. Tego samego dnia wracasz do zapisanego etapu. Jeśli zatrzymasz odliczanie, „Dalej” czeka na Ciebie także po odświeżeniu strony. Nowy dzień ma osobny zapis w tej przeglądarce.</p>
     </section>
@@ -147,8 +147,8 @@
         <p>Wtyczka czeka na ekran ukończenia z nazwą bohatera i liczbą prób. Za pierwszą próbę dostajesz 20 pkt, za drugą 17, a za trzecią 14. Między trybami przechodzisz samodzielnie. W Splash wybierasz nazwę skórki i zatwierdzasz ją przyciskiem „Zgadnij”. Gdy masz wyniki wszystkich pięciu trybów i gra pokaże wynik bonusu, patrol odlicza 10 sekund do „Jaki to hit?”. Liczy się także błędna odpowiedź bonusowa.</p>
       </details>
       <details class="stage" style="--ink:var(--peach)">
-        <summary><span class="range">06–09</span><span class="stage-name"><strong>Jaki to hit?</strong><span>Hip-Hop/Rap → Pop → Rock → Wszystkie</span></span><span class="limit"><b>80</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
-        <p>Wtyczka wybiera kafelek gatunku i odczytuje z niego numer udanej próby albo „Pudło”. Jeśli masz włączony filtr „Tylko polskie”, panel poprosi o jego wyłączenie. Po kategorii „Wszystkie” patrol przechodzi do Songless.</p>
+        <summary><span class="range">06–09</span><span class="stage-name"><strong>Jaki to hit?</strong><span>Hip-Hop/Rap · Pop · Rock · Wszystkie</span></span><span class="limit"><b>80</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
+        <p>Wybierasz kategorie w dowolnej kolejności. Wyłącz filtr „Tylko polskie”. Patrol zapisuje numer udanej próby lub pudło i pokazuje postęp. Dopiero po czterech wynikach zaczyna odliczać 10 sekund do Songless.</p>
       </details>
       <details class="stage" style="--ink:var(--blue)">
         <summary><span class="range">10–14</span><span class="stage-name"><strong>Songless</strong><span>Top Hits, Pop, Rock, Hip Hop, EDM</span></span><span class="limit"><b>100</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
@@ -156,11 +156,11 @@
       </details>
       <details class="stage" style="--ink:var(--teal)">
         <summary><span class="range">15</span><span class="stage-name"><strong>Bandle</strong><span>Jedna dzienna piosenka</span></span><span class="limit"><b>50</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
-        <p>Z menu wtyczka otwiera tryb Daily. Po rozgrywce odczytuje dzisiejszy wynik z lokalnego zapisu Bandle. Zapisuje numer udanej próby albo pudło. Po 10 sekundach otwiera Krillion.</p>
+        <p>Z menu wtyczka otwiera tryb Daily. Po trafieniu lub pudle przechodzisz do trzeciego ekranu ze statystykami. Wtedy patrol zapisuje wynik i zaczyna odliczać 10 sekund do Krillion. Możesz pominąć pozostałe ekrany.</p>
       </details>
       <details class="stage" style="--ink:var(--yellow)">
         <summary><span class="range">16</span><span class="stage-name"><strong>Krillion</strong><span>Siedem rund w jednym etapie</span></span><span class="limit"><b>200</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
-        <p>Po siódmej rundzie może pojawić się prośba o kliknięcie „SURFACE ▲”. Wtyczka odczytuje wynik zakończonej gry lub dzisiejszy wpis w historii. W podsumowaniu możesz rozwinąć siedem pytań, swoje odpowiedzi i punkty gry za każdą rundę. Nagłówek karty pokazuje punkty patrolu. Po zapisie wyniku rusza 10-sekundowe odliczanie do „Celuj w niszę!”.</p>
+        <p>Po siódmej rundzie może pojawić się prośba o kliknięcie „SURFACE ▲”. Wtyczka odczytuje wynik zakończonej gry lub dzisiejszy wpis w historii. W podsumowaniu możesz rozwinąć siedem pytań, swoje odpowiedzi i punkty gry za każdą rundę. Nagłówek karty pokazuje punkty patrolu. Wynik zapisuje się automatycznie. Do „Celuj w niszę!” przechodzisz po kliknięciu „Dalej”, także po odświeżeniu strony lub wznowieniu patrolu.</p>
       </details>
       <details class="stage" style="--ink:var(--pink)">
         <summary><span class="range">17</span><span class="stage-name"><strong>Celuj w niszę!</strong><span>Siedem rund w jednym etapie</span></span><span class="limit"><b>100</b> pkt maks.</span><span class="toggle" aria-hidden="true"></span></summary>
