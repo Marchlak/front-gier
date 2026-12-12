@@ -1,5 +1,5 @@
 "use strict";
-const date = document.querySelector("time");
+const date = document.querySelector("#summary time");
 const start = document.querySelector("#start");
 const packaged = location.protocol === "chrome-extension:";
 const help = document.querySelector("#help");
@@ -28,12 +28,20 @@ function answerHistory(group) {
   details.append(summary, list);
   return details;
 }
-function showResults(run) {
+function renderResults(run, fromArchive) {
+  const back = $("#back");
+  back.href = fromArchive ? "index.html?archive=1" : "index.html?menu=1";
+  back.querySelector("span").textContent = tekst(fromArchive ? "patrol_archiwum" : "patrol_menu");
+  $("#past").hidden = fromArchive;
+  $("#results").replaceChildren();
+  $("#record").hidden = true;
+  $("#comparison").textContent = "";
   const result = document.querySelector("#total");
 
+  result.replaceChildren();
+  result.classList.toggle("legacy", run.total === null);
   if (run.total === null) {
     result.textContent = tekst("wynik_archiwalny");
-    result.classList.add("legacy");
   } else {
     const unit = document.createElement("small");
     unit.textContent = tekst("patrol_jednostka");
@@ -102,52 +110,102 @@ function showResults(run) {
     if (group.answers?.length) card.append(answerHistory(group));
     document.querySelector("#results").append(card);
   }
-  document.querySelector(".home").hidden = true;
-  document.querySelector("#summary").hidden = false;
-  document.body.dataset.view = "wynik";
 }
-async function loadHome() {
+
+// Keep the canvas and its audio context alive while changing the foreground.
+const panels = [...document.querySelectorAll("[data-panel]")];
+function showPanel(view) {
+  for (const panel of panels) panel.inert = panel.dataset.panel !== view;
+  document.body.dataset.view = view;
+  document.title = tekst(view === "archiwum" ? "archiwum_tytul" : "patrol_tytul");
+  const active = $(".panel:not([inert])");
+  if (view !== "archiwum") active.scrollTop = 0;
+  const heading = active.querySelector("h1,h2");
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+function renderMenu(label, error) {
+  if (label) $("#start-label").textContent = tekst(label);
+  start.hidden = !label;
+  start.toggleAttribute("data-result", label === "patrol_wynik");
+  help.hidden = !error;
+  if (error) help.textContent = tekst(error);
+  showPanel("start");
+}
+
+let requestId = 0;
+async function renderRoute(initial = false) {
+  const id = ++requestId;
   const params = new URLSearchParams(location.search);
+  const archive = params.get("archive") === "1";
   const day = params.get("day");
-  if (day) {
-    start.hidden = true;
-    const back = document.querySelector("#back");
-    back.href = "archive.html";
-    back.querySelector("span").textContent = tekst("patrol_archiwum");
-    document.querySelector("#past").hidden = true;
-  } else {
-    const type = params.get("resume") === "1" ? "resume" : "progress";
-    const status = await chrome.runtime.sendMessage({ type });
-    if (status?.ok) return;
-    if (status?.inProgress) {
-      document.querySelector("#start-label").textContent = tekst("przycisk_dalej");
+  try {
+    if (archive) {
+      const days = packaged ? await chrome.runtime.sendMessage({ type: "archive" }) : [];
+      if (id !== requestId) return;
+      renderArchive(days, packaged ? null : "archiwum_wymaga_wtyczki");
+      showPanel("archiwum");
       return;
     }
-  }
-  const run = await chrome.runtime.sendMessage({ type: "summary", day });
-  if (run && !day && params.get("menu") === "1") {
-    document.querySelector("#start-label").textContent = tekst("patrol_wynik");
-    start.dataset.result = "true";
-  } else if (run) showResults(run);
-  else if (day) {
-    help.textContent = tekst("patrol_brak_ukonczonego");
-    help.hidden = false;
+    if (!packaged) {
+      help.hidden = true;
+      showPanel("start");
+      return;
+    }
+    if (!day) {
+      const type = initial && params.get("resume") === "1" ? "resume" : "progress";
+      const status = await chrome.runtime.sendMessage({ type });
+      if (id !== requestId || status?.ok) return;
+      if (status?.inProgress) return renderMenu("przycisk_dalej");
+    }
+    const run = await chrome.runtime.sendMessage({ type: "summary", day });
+    if (id !== requestId) return;
+    if (run && (day || params.get("menu") !== "1")) {
+      renderResults(run, Boolean(day));
+      showPanel("wynik");
+    } else if (day) {
+      renderMenu(null, "patrol_brak_ukonczonego");
+    } else {
+      renderMenu(run ? "patrol_wynik" : "przycisk_start");
+    }
+  } catch {
+    if (id !== requestId) return;
+    if (archive) {
+      renderArchive([], "archiwum_blad");
+      showPanel("archiwum");
+    } else renderMenu("przycisk_start", "patrol_blad_postepu");
   }
 }
-if (packaged) {
-  start.disabled = true;
-  loadHome()
-    .catch(() => {
-      help.textContent = tekst("patrol_blad_postepu");
-      help.hidden = false;
-    })
-    .finally(() => {
-      start.disabled = false;
-    });
+
+function navigate(href) {
+  history.pushState(null, "", href);
+  renderRoute();
 }
+
+$("#stage").addEventListener("click", (event) => {
+  const link = event.target.closest("a[href]");
+  if (
+    !link ||
+    event.defaultPrevented ||
+    event.button ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey
+  )
+    return;
+  // The public page's bridge opens the private archive inside the extension.
+  if (!packaged && link.id === "archive-link" && document.documentElement.hasAttribute("data-front-gier"))
+    return;
+  event.preventDefault();
+  navigate(link.href);
+});
+window.addEventListener("popstate", () => renderRoute());
+renderRoute(true);
 start.addEventListener("click", async () => {
-  if (start.dataset.result) {
-    location.href = "index.html";
+  if (start.hasAttribute("data-result")) {
+    navigate("index.html");
     return;
   }
   if (packaged) {

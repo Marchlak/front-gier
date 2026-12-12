@@ -1957,32 +1957,6 @@
     remaining.splice(remaining.indexOf(current), 1);
     shotTime = current.muzzle ? current.duration * between(0.32, 0.55) : Infinity;
   }
-  function select(index, progress = 0.5) {
-    current = roster[index];
-    shotTime = Infinity;
-    passStart = elapsed - current.duration * progress;
-    draw();
-  }
-  document.getElementById("next").onclick = () => select((roster.indexOf(current) + 1) % roster.length);
-  let sample = 0;
-  const preview = () => {
-    if (scenePaused) {
-      salvoStart = elapsed - [0.52, 1.12, 1.91][sample++ % 3];
-      draw();
-    } else cue();
-  };
-  document.getElementById("events").onclick = preview;
-  document.getElementById("squad").onclick = () => select(5);
-
-  document.getElementById("heli").onclick = () => select(6);
-  window.addEventListener("keydown", (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-    const k = e.key.toLowerCase();
-
-    if (k === "p") select(5);
-    if (k === "h") select(6);
-    if (k === "w") preview();
-  });
   nextUnit();
   passStart = -current.duration * 0.485;
   shotTime = Infinity;
@@ -1995,11 +1969,6 @@
     [0.21, 0.69, 0.27, 0.87, 0.3, 0.78],
   ];
   let cycle = 0;
-  function cue() {
-    salvoStart = elapsed;
-    cycle = (cycle + 1) % plans.length;
-    draw();
-  }
   function blasts(depth) {
     const t = elapsed - salvoStart;
     const sizes = [9, 14, 20];
@@ -2907,7 +2876,7 @@
       return v;
     }
     function sync() {
-      const next = wanted && ready && !document.hidden && visible && !scenePaused && !preference.matches;
+      const next = wanted && ready && !document.hidden && visible && !preference.matches;
       if (next === live) return;
       live = next;
       prev = -1;
@@ -3193,8 +3162,7 @@
     cancelAnimationFrame(frame);
     last = 0;
     sounds.sync();
-    if (!scenePaused && visible && !preference.matches && !document.hidden)
-      frame = requestAnimationFrame(tick);
+    if (visible && !preference.matches && !document.hidden) frame = requestAnimationFrame(tick);
   }
   // Pause the scene while it is scrolled out of view.
   new IntersectionObserver(([entry]) => {
@@ -3203,7 +3171,6 @@
   }).observe(canvas);
   preference.addEventListener("change", updateMotion);
   document.addEventListener("visibilitychange", updateMotion);
-  window.addEventListener("motion", updateMotion);
   resize();
   window.addEventListener("resize", resize);
   updateMotion();

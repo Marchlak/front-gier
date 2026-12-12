@@ -19,9 +19,9 @@ Aby uruchomić patrol w Brave lub Chrome, załaduj [dist/](dist/) jako rozpakowa
 
 ## Scena patrolu
 
-[Animacja](dist/seria/scena.js) zajmuje całą kartę startu, wyniku i archiwum. W prawym górnym rogu są przyciski dźwięku, pauzy i pełnego ekranu. Klawisz **M** włącza lub wycisza dźwięk. Najedź na głośnik albo ustaw na nim fokus, aby zmienić głośność. **P** pokazuje patrol, **H** śmigłowiec, **W** wybuchy, a **→** kolejną animację.
+[Animacja](dist/seria/scena.js) zajmuje całą kartę startu, wyniku i archiwum. W prawym górnym rogu są przyciski dźwięku i pełnego ekranu. Klawisz **M** włącza lub wycisza dźwięk. Najedź na głośnik albo ustaw na nim fokus, aby zmienić głośność. Przechodzenie między panelami nie przerywa animacji ani dźwięku.
 
-[Dźwięki](dist/seria/audio/) są lokalne i wczytują się dopiero po włączeniu. Nowa karta zaczyna bez dźwięku. W obrębie karty rozszerzenie pamięta głośność, wyciszenie i pauzę podczas przechodzenia między ekranami. Pauza i ukrycie karty wyciszają scenę. Przy systemowym ograniczeniu ruchu scena pozostaje nieruchoma i cicha. Odsłuch działa w rozszerzeniu i przez HTTP(S). Źródłem części próbek są [kroki](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) i [wybuch](https://opengameart.org/content/explosion-0) autorstwa TinyWorlds (CC0). Pozostałe efekty powstały przez syntezę dźwięku.
+[Dźwięki](dist/seria/audio/) są lokalne i wczytują się dopiero po włączeniu. Nowa karta zaczyna bez dźwięku. W obrębie karty rozszerzenie pamięta głośność i wyciszenie podczas przechodzenia między ekranami. Ukrycie karty zatrzymuje i wycisza scenę. Przy systemowym ograniczeniu ruchu scena pozostaje nieruchoma i cicha. Odsłuch działa w rozszerzeniu i przez HTTP(S). Źródłem części próbek są [kroki](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) i [wybuch](https://opengameart.org/content/explosion-0) autorstwa TinyWorlds (CC0). Pozostałe efekty powstały przez syntezę dźwięku.
 
 ## Edycja napisów
 

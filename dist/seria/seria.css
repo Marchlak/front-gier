@@ -22,7 +22,7 @@ body {
 }
 canvas,
 .light,
-main {
+.panel {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -32,13 +32,16 @@ canvas {
   image-rendering: pixelated;
 }
 .light {
+  opacity: 0;
+  transition: opacity 300ms ease;
   background:
     radial-gradient(ellipse at 50% 37%, transparent 48%, #10102166 110%),
     linear-gradient(0deg, #0606144d, transparent 15%);
+  background-color: #0a0a1680;
   pointer-events: none;
 }
-body:not([data-view="start"]) .light {
-  background-color: #0a0a1680;
+body:is([data-view="wynik"], [data-view="archiwum"]) .light {
+  opacity: 1;
 }
 button,
 a,
@@ -81,7 +84,6 @@ summary:focus-visible {
   height: 1.15em;
   flex-shrink: 0;
 }
-#scene-controls,
 #tools {
   display: flex;
   position: fixed;
@@ -91,9 +93,6 @@ summary:focus-visible {
   font: 700 14px var(--mono);
   color: #fff2d6;
 }
-#scene-controls {
-  left: clamp(15px, 2.5vw, 55px);
-}
 #tools {
   right: clamp(15px, 2.5vw, 55px);
 }
@@ -101,23 +100,17 @@ summary:focus-visible {
   width: 19px;
   height: 19px;
 }
-#tools button,
-#scene-controls button {
+#tools button {
   height: 36px;
   width: 38px;
   background: #0b0e19a8;
   box-shadow: inset 0 0 0 1px #fff3da35;
   border-radius: 3px;
 }
-#scene-controls [aria-pressed="true"] {
-  background: var(--acc);
-  color: #191624;
-}
-#tools button:hover,
-#scene-controls button:hover {
+#tools button:hover {
   box-shadow: inset 0 0 0 1px var(--acc);
 }
-main {
+.panel {
   display: flex;
   overflow: auto;
   align-items: safe center;
@@ -132,6 +125,10 @@ main {
 h1,
 h2 {
   margin: 0;
+}
+/* Only programmatically focused headings; keep keyboard focus rings on controls. */
+.panel :is(h1, h2)[tabindex="-1"]:focus {
+  outline: none;
 }
 h1 svg {
   display: block;
@@ -353,7 +350,7 @@ meter::-webkit-meter-optimum-value {
   }
 }
 @media (max-width: 540px) {
-  main {
+  .panel {
     padding: 72px 15px 26px;
   }
   .home {
@@ -372,7 +369,6 @@ meter::-webkit-meter-optimum-value {
   meter {
     display: none;
   }
-  #scene-controls button,
   #tools button {
     width: 35px;
   }
@@ -381,7 +377,7 @@ meter::-webkit-meter-optimum-value {
   body .home {
     transform: none !important;
   }
-  main {
+  .panel {
     align-items: safe center;
   }
   h1 {
@@ -398,7 +394,7 @@ meter::-webkit-meter-optimum-value {
   .wings {
     display: none;
   }
-  main {
+  .panel {
     padding-top: 60px;
     padding-bottom: 12px;
   }
@@ -441,6 +437,8 @@ body {
   overflow: hidden;
 }
 body[data-view="start"] .light {
+  opacity: 0;
+  transition: opacity 300ms ease;
   background: none;
 }
 @media (max-aspect-ratio: 4/5) and (min-height: 631px) {
@@ -449,7 +447,6 @@ body[data-view="start"] .light {
   }
 }
 @media (max-width: 350px) {
-  #scene-controls button,
   #tools button {
     width: 30px;
   }
@@ -487,12 +484,11 @@ body[data-view="start"] .light {
 }
 @media (max-width: 500px) {
   .volume {
-    right: -55px;
+    right: -26px;
   }
 }
 @media (max-width: 310px) {
-  #tools button,
-  #scene-controls button {
+  #tools button {
     width: 26px;
   }
 }
@@ -567,8 +563,29 @@ dd {
   opacity: 0.7;
   cursor: wait;
 }
-#stage {
+.panel {
   scroll-padding-block: 75px 30px;
+  transition:
+    opacity 220ms ease 70ms,
+    transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 50ms;
+}
+.panel[inert] {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 140ms ease-out,
+    transform 180ms ease-out,
+    visibility 0s linear 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel[inert],
+  .light {
+    transition: none;
+    transform: none;
+  }
 }
 @media (max-width: 540px) {
   .sub .scored-row {

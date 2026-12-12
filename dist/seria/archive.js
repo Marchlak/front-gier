@@ -1,16 +1,13 @@
 "use strict";
-async function loadArchive() {
+function renderArchive(days, error) {
   const status = document.querySelector("#archive-status");
-  if (location.protocol !== "chrome-extension:") {
-    status.textContent = tekst("archiwum_wymaga_wtyczki");
-    return;
-  }
-  const days = await chrome.runtime.sendMessage({ type: "archive" });
-  if (!days?.length) {
-    status.textContent = tekst("archiwum_puste");
-    return;
-  }
   const list = document.querySelector("#days");
+  list.replaceChildren();
+  status.textContent = "";
+  if (!days?.length) {
+    status.textContent = tekst(error || "archiwum_puste");
+    return;
+  }
   for (const { day, total, isRecord } of days) {
     const item = document.createElement("li");
     const link = document.createElement("a");
@@ -39,6 +36,3 @@ async function loadArchive() {
     list.append(item);
   }
 }
-loadArchive().catch(() => {
-  document.querySelector("#archive-status").textContent = tekst("archiwum_blad");
-});

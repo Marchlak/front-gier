@@ -1,7 +1,6 @@
 "use strict";
 // Keep controls in sync across extension pages, without enabling sound in new tabs.
 const sceneSession = location.protocol === "chrome-extension:" ? sessionStorage : null;
-let scenePaused = sceneSession?.getItem("scene.paused") === "true";
 const $ = (q) => document.querySelector(q);
 
 const paths = {
@@ -12,7 +11,6 @@ const paths = {
   forward: "M9 6l6 6-6 6",
   full: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
   shrink: "M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6",
-  pause: "M7 5h2v14H7zM15 5h2v14h-2z",
   star: "M12 1l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z",
   trophy: "M6 3h12v5c0 11-12 11-12 0zM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 4v5m-5 0h10",
 };
@@ -23,9 +21,9 @@ function icon(k) {
     '" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
     paths[k] +
     '" fill="' +
-    (["star", "play", "pause"].includes(k) ? "currentColor" : "none") +
+    (["star", "play"].includes(k) ? "currentColor" : "none") +
     '" stroke="currentColor" stroke-width="' +
-    (["star", "play", "pause"].includes(k) ? 0 : 2) +
+    (["star", "play"].includes(k) ? 0 : 2) +
     '"/></svg>'
   );
 }
@@ -118,35 +116,19 @@ if (title) {
 }
 for (const el of document.querySelectorAll("[data-icon]"))
   el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
-for (const el of document.querySelectorAll("#scene-controls button"))
-  el.title = el.getAttribute("aria-label");
 window.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.target.type === "range") return;
-  if (e.key === "ArrowRight") $("#next").click();
-  if (e.key === "Escape" && !document.fullscreenElement && document.body.dataset.view !== "start")
-    $("header a").click();
+  if (e.key === "Escape" && !e.repeat && !document.fullscreenElement)
+    $(".panel:not([inert]) header a")?.click();
 });
-const motion = matchMedia("(prefers-reduced-motion: reduce)");
-function update() {
-  $("#pause").hidden = motion.matches;
-  $("#pause").innerHTML = icon(scenePaused ? "play" : "pause");
-  $("#pause").title = scenePaused ? tekst("scena_wznow") : tekst("scena_pauza");
-  $("#pause").setAttribute("aria-label", $("#pause").title);
+function updateFullscreen() {
   $("#full").innerHTML = icon(document.fullscreenElement ? "shrink" : "full");
   $("#full").title = document.fullscreenElement ? tekst("scena_zamknij") : tekst("scena_pelny");
   $("#full").setAttribute("aria-label", $("#full").title);
 }
-$("#pause").onclick = () => {
-  scenePaused = !scenePaused;
-  sceneSession?.setItem("scene.paused", String(scenePaused));
-  update();
-  window.dispatchEvent(new Event("motion"));
-};
 $("#full").hidden = !document.fullscreenEnabled;
 $("#full").onclick = async () => {
   if (document.fullscreenElement) await document.exitFullscreen();
   else await document.documentElement.requestFullscreen();
 };
-document.addEventListener("fullscreenchange", update);
-motion.addEventListener("change", update);
-update();
+document.addEventListener("fullscreenchange", updateFullscreen);
+updateFullscreen();

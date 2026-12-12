@@ -107,12 +107,12 @@ async function handle(message, sender) {
   const key = "patrol:"+day;
   const saved = (await chrome.storage.local.get(key))[key] || {index:0, scores:[]};
   let step = sequence[saved.index];
-  const archive = chrome.runtime.getURL("seria/archive.html");
+  const archive = home+"?archive=1";
   if (message.type === "openArchive" && homePage(sender.url)) {
     await chrome.tabs.update(tab,{url:archive});
     return {ok:true};
   }
-  if (message.type === "archive" && sender.url === archive) {
+  if (message.type === "archive" && sender.url.split(/[?#]/)[0] === home) {
     return finishedPatrols(await chrome.storage.local.get(null)).map(({day,total,limit,isRecord}) => ({day,total,limit,isRecord}));
   }
   if (message.type === "summary" && homePage(sender.url)) {
