@@ -125,7 +125,17 @@ function showPanel(view) {
   heading.focus({ preventScroll: true });
 }
 
-function renderMenu(label, error) {
+function renderMenu(label, error, previousDay) {
+  const previous = $("#yesterday");
+  previous.hidden = !previousDay;
+  if (previousDay) {
+    previous.dataset.day = previousDay;
+    const date = new Date(previousDay + "T12:00:00").toLocaleDateString("pl-PL", {
+      day: "2-digit",
+      month: "2-digit",
+    });
+    previous.textContent = tekst("patrol_wczoraj", { data: date });
+  }
   if (label) $("#start-label").textContent = tekst(label);
   start.hidden = !label;
   start.toggleAttribute("data-result", label === "patrol_wynik");
@@ -153,11 +163,13 @@ async function renderRoute(initial = false) {
       showPanel("start");
       return;
     }
+    let previousDay;
     if (!day) {
       const type = initial && params.get("resume") === "1" ? "resume" : "progress";
       const status = await chrome.runtime.sendMessage({ type });
       if (id !== requestId || status?.ok) return;
-      if (status?.inProgress) return renderMenu("przycisk_dalej");
+      previousDay = status?.previousDay;
+      if (status?.inProgress) return renderMenu("przycisk_dalej", null, previousDay);
     }
     const run = await chrome.runtime.sendMessage({ type: "summary", day });
     if (id !== requestId) return;
@@ -167,7 +179,7 @@ async function renderRoute(initial = false) {
     } else if (day) {
       renderMenu(null, "patrol_brak_ukonczonego");
     } else {
-      renderMenu(run ? "patrol_wynik" : "przycisk_start");
+      renderMenu(run ? "patrol_wynik" : "przycisk_start", null, previousDay);
     }
   } catch {
     if (id !== requestId) return;
@@ -203,23 +215,25 @@ $("#stage").addEventListener("click", (event) => {
 });
 window.addEventListener("popstate", () => renderRoute());
 renderRoute(true);
-start.addEventListener("click", async () => {
-  if (start.hasAttribute("data-result")) {
+$("#yesterday").addEventListener("click", () => startPatrol($("#yesterday").dataset.day));
+start.addEventListener("click", () => startPatrol());
+async function startPatrol(previousDay) {
+  if (!previousDay && start.hasAttribute("data-result")) {
     navigate("index.html");
     return;
   }
   if (packaged) {
-    start.disabled = true;
+    start.disabled = $("#yesterday").disabled = true;
     try {
-      const response = await chrome.runtime.sendMessage({ type: "start" });
+      const response = await chrome.runtime.sendMessage({ type: "start", previousDay });
       if (!response?.ok) throw Error();
     } catch {
       help.textContent = tekst("patrol_blad_startu");
       help.hidden = false;
     } finally {
-      start.disabled = false;
+      start.disabled = $("#yesterday").disabled = false;
     }
   } else if (!document.documentElement.hasAttribute("data-front-gier")) {
     help.hidden = false;
   }
-});
+}

@@ -1,5 +1,6 @@
 "use strict";
 importScripts("scoring.js");
+importScripts("backup.js");
 const lolSteps = [["classic","Klasyczny"],["quote","Cytat"],["ability","Umiejętność"],["emoji","Emotikony"],["splash","Splash"]]
   .map(([path, mode]) => ({game:"LoLdle", mode, url:"https://loldle.net/"+path, splashBonus:path === "splash"}));
 const sequence = [
@@ -26,6 +27,14 @@ chrome.action.onClicked.addListener(() => chrome.tabs.create({url:home+"?resume=
 function localDay() {
   return new Intl.DateTimeFormat("sv-SE").format(new Date());
 }
+function previousDay(day) {
+  const date = new Date(day+"T12:00:00Z");
+  date.setUTCDate(date.getUTCDate()-1);
+  return date.toISOString().slice(0,10);
+}
+function unfinished(run) {
+  return Boolean(run && sequence[run.index] && (run.startedAt || run.index || run.scores?.length));
+}
 function homePage(url) {
   const base = url.split(/[?#]/)[0];
   return [home, publicHome, publicHome+"index.html"].includes(base);
@@ -49,7 +58,7 @@ function stageUrl(saved, day) {
       elapsed >= 0 && elapsed < 45*60*1000) {
     return chrome.runtime.getURL("proby/index.html?day="+day+"#1");
   }
-  return home;
+  return day === localDay() ? home : home+"?day="+day;
 }
 function recordLolProgress(saved, progress) {
   let changed = false;
@@ -91,7 +100,7 @@ async function categoryState(saved, key, day, group, scores = {}) {
   if (changed) await chrome.storage.local.set({[key]:saved});
   const total = steps.length;
   const progress = "Kategorie "+(total-remaining.length)+"/"+total;
-  return {game:steps[0].game,url:steps[0].url,day,index,remaining,progress,
+  return {game:steps[0].game,url:steps[0].url,day,index,remaining,progress,enteredAt:saved.currentGame?.enteredAt,
     savedScore:done ? progress : null,advanceAt:saved.advanceAt};
 }
 function validAnswers(answers) {
@@ -103,26 +112,41 @@ function validAnswers(answers) {
 async function handle(message, sender) {
   const tab = sender.tab?.id;
   if (tab == null || sender.frameId !== 0) return null;
-  const day = localDay();
-  const key = "patrol:"+day;
-  const saved = (await chrome.storage.local.get(key))[key] || {index:0, scores:[]};
-  let step = sequence[saved.index];
+  const today = localDay();
   const archive = home+"?archive=1";
   const internalHome = sender.url.split(/[?#]/)[0] === home;
   if (message.type === "openArchive" && homePage(sender.url)) {
     await chrome.tabs.update(tab,{url:archive});
     return {ok:true};
   }
+  if (internalHome && message.type === "exportArchive") return exportArchive();
+  if (internalHome && message.type === "importArchive") return importArchive(message.backup);
   if (message.type === "archive" && internalHome) {
     return finishedPatrols(await chrome.storage.local.get(null)).map(({day,total,limit,isRecord}) => ({day,total,limit,isRecord}));
   }
   if (message.type === "summary" && internalHome) {
-    const requested = message.day || day;
+    const requested = message.day || today;
     return finishedPatrols(await chrome.storage.local.get(null)).find(run => run.day === requested) || null;
   }
-  if (["progress","resume","start"].includes(message.type) && homePage(sender.url)) {
-    const inProgress = Boolean(step && (saved.startedAt || saved.index || saved.scores.length));
-    if (message.type === "progress" || (message.type === "resume" && !inProgress)) return {inProgress};
+  // A tab owns its patrol's start date across midnight, even when the worker restarts.
+  const session = await chrome.storage.session.get(["activeTab","activeDay","scanLol"]);
+  const fromHome = homePage(sender.url);
+  const yesterday = previousDay(today);
+  const resumePrevious = internalHome && message.type === "start" && message.previousDay === yesterday;
+  if (message.previousDay && !resumePrevious) return null;
+  if (!fromHome && session.activeTab !== tab) return null;
+  const day = fromHome ? (resumePrevious ? yesterday : today) : (session.activeDay || today);
+  const key = "patrol:"+day;
+  const saved = (await chrome.storage.local.get(key))[key] || {index:0, scores:[]};
+  let step = sequence[saved.index];
+  if (["progress","resume","start"].includes(message.type) && fromHome) {
+    const inProgress = unfinished(saved);
+    if (resumePrevious && !inProgress) return null;
+    if (message.type === "progress" || (message.type === "resume" && !inProgress)) {
+      const previousKey = "patrol:"+yesterday;
+      const previous = internalHome && (await chrome.storage.local.get(previousKey))[previousKey];
+      return {inProgress, previousDay:unfinished(previous) ? yesterday : null};
+    }
     if (!step) {
       await chrome.tabs.update(tab,{url:home});
       return {ok:true};
@@ -141,12 +165,11 @@ async function handle(message, sender) {
       delete saved.advanceAt;
     }
     await chrome.storage.local.set({[key]:saved});
-    await chrome.storage.session.set({activeTab:tab,scanLol:sequence[saved.index]?.game === "LoLdle"});
+    await chrome.storage.session.set({activeTab:tab,activeDay:day,scanLol:sequence[saved.index]?.game === "LoLdle"});
     await chrome.tabs.update(tab,{url:stageUrl(saved,day)});
     return {ok:true};
   }
-  const session = await chrome.storage.session.get(["activeTab","scanLol"]);
-  if (!step || session.activeTab !== tab) return null;
+  if (!step || fromHome) return null;
   const source = new URL(sender.url);
   if (source.origin !== new URL(step.url).origin) return null;
   // On same-document navigation sender.url can still point to the previous mode.
@@ -184,6 +207,26 @@ async function handle(message, sender) {
   const inStage = step.game === "Bandle" ? ["/menu","/daily","/game","/post-game"].includes(path) : path === new URL(step.url).pathname.replace(/\/$/,"");
   const savedScore = saved.scores[saved.index];
   if (!inStage) return null;
+  if (message.type === "skipGame") {
+    if (message.day !== day || message.index !== saved.index || message.game !== step.game) return null;
+    const end = sequence.findLastIndex(item => item.game === step.game);
+    for (let i=sequence.findIndex(item => item.game === step.game); i<=end; i++) {
+      if (!saved.scores[i]) saved.scores[i] = "Pominięto";
+    }
+    saved.index = end+1;
+    delete saved.advanceAt;
+    if (saved.index === sequence.length && !saved.finishedAt) saved.finishedAt = Date.now();
+    await chrome.storage.local.set({[key]:saved});
+    await chrome.tabs.update(tab,{url:stageUrl(saved,day)});
+    return {ok:true};
+  }
+  // Pin dated puzzles when entering each game, not when starting the patrol.
+  if (message.type === "state" && ["Bandle","Songless","Krillion","Celuj w niszę!"].includes(step.game)) {
+    if (saved.currentGame?.name !== step.game) {
+      saved.currentGame = {name:step.game, enteredAt:Date.now()};
+      await chrome.storage.local.set({[key]:saved});
+    }
+  }
   const group = categoryGroups[step.game];
   if (group) {
     if (message.type === "state") return categoryState(saved,key,day,group);
@@ -196,7 +239,7 @@ async function handle(message, sender) {
   }
   if (message.type === "state") {
     if (savedScore && startCountdown(saved)) await chrome.storage.local.set({[key]:saved});
-    return {...step,index:saved.index,day,savedScore,advanceAt:saved.advanceAt,
+    return {...step,index:saved.index,day,savedScore,advanceAt:saved.advanceAt,enteredAt:saved.currentGame?.enteredAt,
       ...(step.splashBonus && {waitingForBonus:!saved.splashBonusAnswered}),
       ...(step.game === "Celuj w niszę!" && {answers:saved.niszaAnswers})};
   }

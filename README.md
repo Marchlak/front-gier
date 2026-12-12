@@ -7,13 +7,21 @@
 3. Kliknij **Załaduj rozpakowane** i wskaż folder `dist` zawierający `manifest.json`.
 4. Kliknij ikonę **Front Gier** w menu rozszerzeń. Wybierz **Start** i graj w karcie otwartej przez wtyczkę. Ponowne kliknięcie ikony wznawia rozpoczęty patrol.
 
-Przy aktualizacji podmień pliki w tym samym folderze i kliknij **Przeładuj** na karcie rozszerzenia. Odśwież otwarte karty gier.
+Wersję z ZIP-a aktualizujesz ręcznie. Podmień zawartość tego samego folderu `dist` i kliknij **Przeładuj** na karcie rozszerzenia. Odśwież otwarte karty gier. Nie odinstalowuj wtyczki, żeby zachować lokalne zapisy.
+
+## Patrol
+
+- **Po północy** otwarta karta zachowuje datę startu. Jeśli wczorajszy patrol jest niedokończony, w menu pojawi się **Wznów** z datą. **Start** rozpoczyna dzisiejszy patrol.
+- **Pomiń grę** pojawia się po kliknięciu prawym przyciskiem myszy na pasku patrolu podczas gry. Po potwierdzeniu przejdziesz do kolejnej gry lub do finału. Zachowasz zapisane wyniki. Każdy brakujący wynik w tej grze da 0 pkt. Klawisz Esc chowa przycisk.
+- **Archiwum → Eksportuj** pobiera plik JSON z ukończonymi patrolami, w tym zapisanymi pytaniami i odpowiedziami. **Importuj** dodaje tylko brakujące dni. Nie nadpisuje rozpoczętych ani ukończonych patroli.
+
+W Songless i Krillion liczy się data wejścia do gry w Nowym Jorku, w Celuj w niszę! w Warszawie, a w Bandle w lokalnej strefie przeglądarki. Jeśli po resecie gra nie udostępnia już wcześniejszego wyniku, można ją pominąć. LoLdle i Jaki to hit? pokazują wtyczce bieżące wyniki na stronie.
 
 ## Dane i dostęp
 
 Front Gier przechowuje postęp, wyniki oraz pytania i odpowiedzi z Krillion i „Celuj w niszę!” w bieżącym profilu przeglądarki. Wtyczka nie synchronizuje archiwum między urządzeniami. Nie potrzebujesz konta Front Gier, tokenu ani dodatkowego oprogramowania.
 
-Skrypty działają na stronach sześciu gier oraz na stronie patrolu w GitHub Pages. W Songless wtyczka sprawdza wyniki lokalnie, a gdy nie znajdzie kolejnego wyniku, pyta również `api.lessgames.com` o dzisiejsze sesje gry, korzystając z bieżącego logowania. Do odczytu wyników potrzebny jest dostęp do stron gier.
+Skrypty działają na stronach sześciu gier oraz na stronie patrolu w GitHub Pages. W Songless wtyczka sprawdza wyniki lokalnie, a gdy nie znajdzie kolejnego wyniku, pyta również `api.lessgames.com` o sesje z dnia wejścia do gry, korzystając z bieżącego logowania. Do odczytu wyników potrzebny jest dostęp do stron gier.
 
 ## Pliki projektu
 
@@ -25,6 +33,7 @@ Skrypty działają na stronach sześciu gier oraz na stronie patrolu w GitHub Pa
 | Lista gier w katalogu i oznaczanie ich jako ukończone | [dist/katalog/karty.js](dist/katalog/karty.js) |
 | Uprawnienia i lista skryptów ładowanych przez przeglądarkę | [dist/manifest.json](dist/manifest.json) |
 | Kliknięcie ikony, kolejność gier i przejścia między etapami | [dist/wtyczka/tlo/worker.js](dist/wtyczka/tlo/worker.js) |
+| Import i eksport archiwum | [dist/wtyczka/tlo/backup.js](dist/wtyczka/tlo/backup.js) |
 | Liczenie punktów i rekordów | [dist/wtyczka/tlo/scoring.js](dist/wtyczka/tlo/scoring.js) |
 | Panel na stronach gier, odczyt wyników i komunikacja ze stroną patrolu | [dist/wtyczka/integracje/](dist/wtyczka/integracje/) — odpowiednio `game.js`, `readers.js` i `bridge.js` |
 | Ekran startowy, podsumowanie i archiwum patroli | [dist/seria/](dist/seria/) |

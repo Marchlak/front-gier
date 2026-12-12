@@ -602,3 +602,38 @@ dd {
     font-size: 14px;
   }
 }
+
+.archive-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.archive-tools button {
+  padding: 8px 14px;
+  color: var(--fg);
+  font: bold 14px var(--mono);
+  background: #29263e;
+  border: 1px solid #b68b65;
+  box-shadow:
+    inset 0 2px #fff2,
+    0 3px #10101b;
+}
+.archive-tools button:enabled:hover {
+  color: var(--acc);
+  border-color: currentColor;
+}
+.archive-tools button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#transfer-status {
+  color: var(--muted);
+  font-size: 15px;
+}
+#transfer-status:empty {
+  display: none;
+}
+.actions #yesterday {
+  font-size: clamp(14px, 2vh, 20px);
+}

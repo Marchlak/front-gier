@@ -3099,6 +3099,25 @@
     trenchCrew();
     skyTracers("near");
   }
+  function fitMenu() {
+    const home = document.querySelector(".home");
+    if (home && !home.hidden && w > h && h < 490 && innerHeight > 470) {
+      const size = Math.max(
+        0.77,
+        Math.min(1, ((h * 0.79 - 109 - h * 0.135) * innerHeight) / (h * home.offsetHeight)),
+      );
+      const center = Math.min(
+        innerHeight * 0.361,
+        ((ground - 109) * innerHeight) / h - (size * home.offsetHeight) / 2,
+      );
+      home.style.transform =
+        "translateY(" +
+        Math.round(center - (home.offsetTop + home.offsetHeight / 2)) +
+        "px) scale(" +
+        size +
+        ")";
+    } else if (home) home.style.removeProperty("transform");
+  }
   function resize() {
     const oldProgress = (elapsed - passStart) / current.duration;
     const bounds = { width: innerWidth, height: innerHeight };
@@ -3122,24 +3141,7 @@
     canvas.width = w * detail;
     canvas.height = h * detail;
     ground = Math.round(h * 0.79);
-    const home = document.querySelector(".home");
-    if (home && !home.hidden && w > h && h < 490 && innerHeight > 470) {
-      const size = Math.max(
-        0.77,
-        Math.min(1, ((h * 0.79 - 109 - h * 0.135) * innerHeight) / (h * home.offsetHeight)),
-      );
-      const center = Math.min(
-        innerHeight * 0.361,
-        ((ground - 109) * innerHeight) / h - (size * home.offsetHeight) / 2,
-      );
-      home.style.transform =
-        "translateY(" +
-        Math.round(center - (home.offsetTop + home.offsetHeight / 2)) +
-        "px) scale(" +
-        size +
-        ")";
-    } else if (home) home.style.removeProperty("transform");
-
+    fitMenu();
     background = layer(terrain);
     roofLine = [skyline(townBack), skyline(townFront)];
     foreground = layer((p) => {
@@ -3172,6 +3174,7 @@
   preference.addEventListener("change", updateMotion);
   document.addEventListener("visibilitychange", updateMotion);
   resize();
+  new ResizeObserver(fitMenu).observe(document.querySelector(".home"));
   window.addEventListener("resize", resize);
   updateMotion();
 })();

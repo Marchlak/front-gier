@@ -44,6 +44,7 @@
             <button class="primary" data-icon="play" id="start" type="button">
               <span id="start-label" data-tekst="przycisk_start"></span>
             </button>
+            <button type="button" class="secondary" id="yesterday" hidden></button>
             <a class="secondary" data-icon="file" id="archive-link" href="index.html?archive=1"
               ><span data-tekst="patrol_archiwum"></span
             ></a>
@@ -83,6 +84,12 @@
             ></a>
           </header>
           <div class="intro"><h2 id="archive-title" data-tekst="archiwum_naglowek"></h2></div>
+          <div class="archive-tools" hidden>
+            <button id="export" data-tekst="archiwum_eksport" type="button"></button>
+            <button id="import" data-tekst="archiwum_import" type="button"></button>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden />
+          </div>
+          <p id="transfer-status" role="status"></p>
           <p id="archive-status" role="status"></p>
           <ol class="rows" id="days"></ol>
         </section>

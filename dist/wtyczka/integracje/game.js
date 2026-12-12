@@ -67,7 +67,40 @@ async function playStage(step, signal) {
   document.addEventListener("fullscreenchange",placePanel,{signal});
   placePanel();
   const message = (type,extra={}) => send({type,day:step.day,index:step.index,...extra});
+  // Only expose the escape hatch on an explicit context-menu gesture.
+  const skip = document.createElement("button");
+  skip.type = "button";
+  skip.textContent = tekst("panel_pomin");
+  function dismiss() {
+    skip.removeEventListener("blur",dismiss);
+    skip.remove();
+  }
+  let canSkip = true;
+  panel.addEventListener("contextmenu",event=>{
+    if (!event.isTrusted || !canSkip) return;
+    event.preventDefault();
+    if (skip.isConnected) return dismiss();
+    panel.append(skip);
+    skip.addEventListener("blur",dismiss);
+    skip.focus();
+  });
+  skip.addEventListener("keydown",event=>{ if (event.key === "Escape") dismiss(); });
+  skip.addEventListener("click",async event=>{
+    if (!event.isTrusted || skip.disabled) return;
+    dismiss();
+    if (!window.confirm(tekst("panel_pomin_pytanie",{gra:nazwaGry(step.game)}))) return;
+    skip.disabled=true;
+    try {
+      const response=await message("skipGame",{game:step.game});
+      if(!response?.ok) throw Error();
+    } catch {
+      skip.disabled=false;
+      label.textContent=tekst("panel_nieaktywny");
+    }
+  });
   function review(score, advanceAt) {
+    canSkip = step.game === "LoLdle" && advanceAt === undefined;
+    dismiss();
     const result = [nazwaGry(step.game), nazwaTrybu(step.mode), opisWyniku(step.game, score)].filter(Boolean).join(tekst("wspolne_separator"));
     const next = document.createElement("button");
     next.type = "button";

@@ -5,6 +5,7 @@ const attempts = {"Jaki to hit?":[20,16,12,8,4,2],Songless:[20,16,12,8,4],Bandle
 
 function patrolPoints(game, score, rounds) {
   if (typeof score !== "string") return null;
+  if (score === "Pominięto") return 0;
   if (game === "LoLdle") {
     const n = Number(score.match(/próby: (\d+)$/)?.[1]);
     return n >= 1 ? ([20,17,14,11,9][n-1] ?? (n <= 10 ? 6 : 3)) : null;

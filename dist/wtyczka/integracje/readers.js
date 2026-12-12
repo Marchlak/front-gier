@@ -1,5 +1,8 @@
 "use strict";
-const gameDate = zone => new Intl.DateTimeFormat("sv-SE", {timeZone:zone}).format(new Date());
+const gameDate = (zone, time = Date.now()) => new Intl.DateTimeFormat("sv-SE", {timeZone:zone}).format(new Date(time));
+function resetHint(day, zone) {
+  if (day !== gameDate(zone)) return {hint:tekst("panel_zmiana_dnia")};
+}
 function stored(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
@@ -99,10 +102,10 @@ async function localSongs(day, categories) {
 }
 let accountLookupAfter = 0;
 async function songResults(step) {
-  const day = gameDate("America/New_York");
+  const day = gameDate("America/New_York",step.enteredAt);
   const scores = await localSongs(day,step.remaining).catch(() => ({}));
   if (Object.keys(scores).length) return {songs:scores};
-  if (Date.now() < accountLookupAfter) return;
+  if (Date.now() < accountLookupAfter) return resetHint(day,"America/New_York");
   accountLookupAfter = Date.now()+6000;
   const url = new URL("https://api.lessgames.com/sessions");
   url.search = new URLSearchParams({game:"songless",challengeDate:day});
@@ -117,6 +120,7 @@ async function songResults(step) {
     if (score) scores[row.categoryId] = score;
   }
   if (Object.keys(scores).length) return {songs:scores};
+  return resetHint(day,"America/New_York");
 }
 function bandleRecapPage() {
   // The progress container describes the current page. Its buttons list every page, even the last one.
@@ -150,7 +154,8 @@ function bandleResult(step) {
   }
   if (path !== "/post-game") return;
   const status = stored("status");
-  if (status?.day !== gameDate() || status.isDaily === false || !(status.win || status.loose)) return;
+  const day = gameDate(undefined,step.enteredAt);
+  if (status?.day !== day || status.isDaily === false || !(status.win || status.loose)) return resetHint(day);
   const limit = status.guesses?.length-1;
   if (!(limit > 0) || !Number.isInteger(status.step)) return;
   const page = bandleRecapPage();
@@ -189,9 +194,9 @@ function krillDayResult(day, entry, game) {
   const results = entry?.results ?? (game?.date === day && game.phase === "done" ? game.results : null);
   return krillResultData(results);
 }
-function krillResult() {
+function krillResult(step) {
   const prefix = krillPrefix();
-  const day = gameDate("America/New_York");
+  const day = gameDate("America/New_York",step.enteredAt);
   // SURFACE moves the completed dive into today's history and clears the active game.
   const entry = stored(prefix+"krillion:stats:v1")?.history?.[day];
   const game = stored(prefix+"krillion:game:v1");
@@ -203,10 +208,12 @@ function krillResult() {
     return {answers,hint:tekst("panel_surface")};
   }
   if (answers) return {answers};
+  return resetHint(day,"America/New_York");
 }
 let niszaSummarySince;
 function niszaResult(step) {
-  const game = stored("celuj:run:v4:"+gameDate("Europe/Warsaw"));
+  const day = gameDate("Europe/Warsaw",step.enteredAt);
+  const game = stored("celuj:run:v4:"+day);
   const played = Array.isArray(game?.played) ? game.played : [];
   const answers = played.length && played.every(round => typeof round.question === "string" && Number.isInteger(round.points))
     ? played.map((round,i) => ({number:i+1,question:round.question,answer:round.answer || null,gamePoints:round.points}))
@@ -217,6 +224,7 @@ function niszaResult(step) {
   };
   if (game?.finished && played.length === 7 && answers.length === 7) return complete(answers);
 
+  if (day !== gameDate("Europe/Warsaw")) return resetHint(day,"Europe/Warsaw");
   const panel = document.querySelector('section[aria-labelledby="summary-title"]');
   const header = panel?.querySelector("header");
   if (header && /wieczór/i.test(header.querySelector("p")?.textContent || "")) {

@@ -39,6 +39,7 @@ function nazwaTrybu(tryb) {
 
 function opisWyniku(gra, zapis) {
   if (typeof zapis !== "string") return zapis;
+  if (zapis === "Pominięto") return tekst("wynik_pominieto");
   if (gra === "LoLdle") {
     const m = zapis.match(/^(.+) · próby: (\d+)$/s);
     if (m) return tekst("wynik_proby", {bohater:m[1], liczba:m[2]});
