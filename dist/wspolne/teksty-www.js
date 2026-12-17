@@ -8,7 +8,7 @@ globalThis.tekstyFrontGier = {
   "wspolne_naglowek_pierwszy": "Codzienny",
   "wspolne_sekundy": "{liczba} s",
   "wspolne_separator": " · ",
-  "przycisk_dalej": "Dalej",
+  "przycisk_kontynuuj": "Kontynuuj",
   "przycisk_otworz": "Otwórz",
   "przycisk_sprawdz": "Sprawdź",
   "przycisk_start": "Start",

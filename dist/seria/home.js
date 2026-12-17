@@ -145,7 +145,7 @@ function renderMenu(label, error, previousDay) {
 }
 
 let requestId = 0;
-async function renderRoute(initial = false) {
+async function renderRoute() {
   const id = ++requestId;
   const params = new URLSearchParams(location.search);
   const archive = params.get("archive") === "1";
@@ -165,11 +165,10 @@ async function renderRoute(initial = false) {
     }
     let previousDay;
     if (!day) {
-      const type = initial && params.get("resume") === "1" ? "resume" : "progress";
-      const status = await chrome.runtime.sendMessage({ type });
-      if (id !== requestId || status?.ok) return;
+      const status = await chrome.runtime.sendMessage({ type: "progress" });
+      if (id !== requestId) return;
       previousDay = status?.previousDay;
-      if (status?.inProgress) return renderMenu("przycisk_dalej", null, previousDay);
+      if (status?.inProgress) return renderMenu("przycisk_kontynuuj", null, previousDay);
     }
     const run = await chrome.runtime.sendMessage({ type: "summary", day });
     if (id !== requestId) return;
@@ -214,7 +213,7 @@ $("#stage").addEventListener("click", (event) => {
   navigate(link.href);
 });
 window.addEventListener("popstate", () => renderRoute());
-renderRoute(true);
+renderRoute();
 $("#yesterday").addEventListener("click", () => startPatrol($("#yesterday").dataset.day));
 start.addEventListener("click", () => startPatrol());
 async function startPatrol(previousDay) {

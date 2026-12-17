@@ -9,6 +9,8 @@ function loadWorker() {
   const local = {};
   const session = { activeTab: 1 };
   const destinations = [];
+  const opened = [];
+  let clickIcon;
   function storage(db) {
     return {
       get: async () => structuredClone(db),
@@ -17,8 +19,11 @@ function loadWorker() {
   }
   const chrome = {
     runtime: { getURL: (file) => "chrome-extension://test/" + file, onMessage: { addListener() {} } },
-    action: { onClicked: { addListener() {} } },
-    tabs: { update: async (id, { url }) => destinations.push(url) },
+    action: { onClicked: { addListener(listener) { clickIcon = listener; } } },
+    tabs: {
+      create: async ({ url }) => opened.push(url),
+      update: async (id, { url }) => destinations.push(url),
+    },
     storage: { local: storage(local), session: storage(session) },
   };
   const ctx = vm.createContext({ chrome, URL, importScripts: load });
@@ -32,8 +37,26 @@ function loadWorker() {
   const key = "patrol:" + day;
   const send = (url, type, extra = {}, id = 1) =>
     ctx.handle({ type, day, index: local[key]?.index, ...extra }, { tab: { id }, frameId: 0, url });
-  return { local, key, home, send, destinations, session, ctx };
+  return { local, key, home, send, destinations, session, ctx, clickIcon, opened };
 }
+
+test("Ikona otwiera menu, a dopiero Kontynuuj przenosi patrol do nowej karty", async () => {
+  const { local, key, home, send, destinations, session, clickIcon, opened } = loadWorker();
+  const saved = { index: 1, startedAt: Date.now() - 60000, scores: ["Annie · próby: 1"] };
+  local[key] = structuredClone(saved);
+
+  await clickIcon();
+  assert.deepEqual(opened, [home]);
+  assert.equal((await send(opened[0], "progress", {}, 2)).inProgress, true);
+  assert.deepEqual(destinations, []);
+  assert.deepEqual(local[key], saved);
+  assert.equal(session.activeTab, 1);
+
+  await send(opened[0], "start", {}, 2);
+  assert.deepEqual(destinations, ["https://loldle.net/quote"]);
+  assert.equal(session.activeTab, 2);
+  assert.deepEqual(local[key], saved);
+});
 
 test("Po krótkim patrolu przycisk Podsumowanie otwiera od razu prywatny wynik", async () => {
   const { local, key, home, send, destinations } = loadWorker();
@@ -55,7 +78,7 @@ test("Po krótkim patrolu przycisk Podsumowanie otwiera od razu prywatny wynik",
   const response = await send(game, "result", result);
   assert.equal(response.ok, true);
   assert.equal(response.advanceAt, undefined);
-  await send(home + "?resume=1", "resume");
+  await send(home, "start");
   assert.equal(destinations.at(-1), game);
   assert.equal(await send(game, "advance"), null);
   assert.equal((await send(home, "archive")).length, 0);
@@ -108,7 +131,7 @@ test("Po północy sesja i wynik nadal należą do dnia startu", async () => {
   ctx.localDay = () => tomorrow;
   assert.equal((await send(game, "state")).enteredAt, before.enteredAt);
   assert.equal((await send(game, "state")).day, day);
-  assert.equal((await send(home, "resume")).previousDay, day);
+  assert.equal((await send(home, "progress")).previousDay, day);
   assert.equal(await send(home, "start", { previousDay: "2000-01-01" }), null);
   delete session.activeDay;
   await send(home, "start", { previousDay: day });

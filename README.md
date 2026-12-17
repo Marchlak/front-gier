@@ -5,7 +5,7 @@
 1. Rozpakuj ZIP do folderu, który zostawisz na dysku.
 2. Otwórz `brave://extensions` albo `chrome://extensions` i włącz **Tryb programisty**.
 3. Kliknij **Załaduj rozpakowane** i wskaż folder `dist` zawierający `manifest.json`.
-4. Kliknij ikonę **Front Gier** w menu rozszerzeń. Wybierz **Start** i graj w karcie otwartej przez wtyczkę. Ponowne kliknięcie ikony wznawia rozpoczęty patrol.
+4. Kliknij ikonę **Front Gier** w menu rozszerzeń. Wybierz **Start** i graj w karcie otwartej przez wtyczkę. Jeśli przerwiesz patrol, ponownie kliknij ikonę i wybierz **Kontynuuj** na ekranie głównym.
 
 Wersję z ZIP-a aktualizujesz ręcznie. Zastąp całą zawartość tego samego folderu `dist` i kliknij **Przeładuj** na karcie rozszerzenia. Odśwież otwarte karty gier. Nie odinstalowuj wtyczki, żeby zachować lokalne zapisy.
 

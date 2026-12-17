@@ -9,7 +9,7 @@
   "wspolne_sekundy": {"message": "{liczba} s"},
   "wspolne_separator": {"message": " · "},
 
-  "przycisk_dalej": {"message": "Dalej"},
+  "przycisk_kontynuuj": {"message": "Kontynuuj"},
   "przycisk_otworz": {"message": "Otwórz"},
   "przycisk_sprawdz": {"message": "Sprawdź"},
   "przycisk_start": {"message": "Start"},

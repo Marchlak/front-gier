@@ -5,7 +5,7 @@ if (startButton) {
   chrome.runtime.sendMessage({type:"progress"}).then(status => {
     if (status?.inProgress) {
       const label = startButton.querySelector("#start-label") || startButton.firstChild;
-      if (label) label.textContent = tekst("przycisk_dalej") + (label.nodeType === Node.TEXT_NODE ? " " : "");
+      if (label) label.textContent = tekst("przycisk_kontynuuj") + (label.nodeType === Node.TEXT_NODE ? " " : "");
     }
   });
   startButton.addEventListener("click", event => {

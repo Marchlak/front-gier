@@ -23,7 +23,7 @@ const categoryGroups = {
 };
 const home = chrome.runtime.getURL("seria/index.html");
 const publicHome = "https://marchlak.github.io/front-gier/seria/";
-chrome.action.onClicked.addListener(() => chrome.tabs.create({url:home+"?resume=1"}));
+chrome.action.onClicked.addListener(() => chrome.tabs.create({url:home}));
 function localDay() {
   return new Intl.DateTimeFormat("sv-SE").format(new Date());
 }
@@ -134,10 +134,10 @@ async function handle(message, sender) {
   const key = "patrol:"+day;
   const saved = (await chrome.storage.local.get(key))[key] || {index:0, scores:[]};
   let step = sequence[saved.index];
-  if (["progress","resume","start"].includes(message.type) && fromHome) {
+  if (["progress","start"].includes(message.type) && fromHome) {
     const inProgress = unfinished(saved);
     if (resumePrevious && !inProgress) return null;
-    if (message.type === "progress" || (message.type === "resume" && !inProgress)) {
+    if (message.type === "progress") {
       const previousKey = "patrol:"+yesterday;
       const previous = internalHome && (await chrome.storage.local.get(previousKey))[previousKey];
       return {inProgress, previousDay:unfinished(previous) ? yesterday : null};
