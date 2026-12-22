@@ -75,34 +75,31 @@ function word(s) {
           '"/></linearGradient>',
       )
       .join("") +
-    "</defs>" +
-    [2, 1, 0]
-      .map((y) =>
-        paths
-          .map(
-            (d, i) =>
-              '<path transform="translate(0 ' +
-              y +
-              ')" d="' +
-              d +
-              '" fill="' +
-              (y === 2
-                ? "#161222"
-                : y === 1
-                  ? i < 5
-                    ? "#946c58"
-                    : "#ad382d"
-                  : "url(#t" + (i < 5 ? 0 : 1) + ")") +
-              '" paint-order="stroke" stroke="' +
-              (y === 2 ? "#171320" : "none") +
-              '" stroke-width="' +
-              (y === 2 ? 1 : 0) +
-              '"/>',
-          )
-          .join(""),
-      )
-      .join("") +
-    "</svg>"
+    '<clipPath id="letter-shape"><path d="' +
+    paths.join("") +
+    '"/></clipPath></defs>' +
+    paths.map(letter).join("") +
+    '<g clip-path="url(#letter-shape)"><path class="heat" opacity="0" fill="#fff" d="M-1-1h' +
+    (x + 2) +
+    'v12h-' +
+    (x + 2) +
+    'z"/><g transform="skewX(-20)" fill="#fff"><rect class="gleam" x="-20" y="-1" width="5" height="12"/>' +
+    '<rect class="gleam late" x="-20" y="-1" width="2" height="12"/></g></g></svg>'
+  );
+}
+// Outline, thickness and face move together, so that every letter can land on its own.
+function letter(d, i) {
+  const hot = i >= 5;
+  const part = (y, fill, extra = "") =>
+    '<path transform="translate(0 ' + y + ')" d="' + d + '" fill="' + fill + '"' + extra + "/>";
+  return (
+    '<g class="letter' +
+    (hot ? " hot-letter" : "") +
+    '">' +
+    part(2, "#161222", ' paint-order="stroke" stroke="#171320" stroke-width="1"') +
+    part(1, hot ? "#ad382d" : "#946c58") +
+    part(0, "url(#t" + (hot ? 1 : 0) + ")") +
+    "</g>"
   );
 }
 function wings() {

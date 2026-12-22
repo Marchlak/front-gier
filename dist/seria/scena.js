@@ -4,9 +4,9 @@
     return [
       { name: "Śmigłowiec", draw: helicopter, duration: 10, margin: 85, altitude: 0.19 },
       { name: "Transportowy", draw: propPlane, duration: 8, margin: 62, altitude: 0.16 },
-      { name: "RMMV HX 8×8", draw: truck, duration: 8, margin: 60, exhaust: [-50, -13] },
-      { name: "Bv410", draw: articulated, duration: 8, margin: 56, exhaust: [-45, -15] },
-      { name: "Eagle V", draw: eagle, duration: 6, margin: 46, exhaust: [-32, -12] },
+      { name: "RMMV HX 8×8", draw: truck, duration: 8, margin: 60, exhaust: [-50, -13], lamp: [52, -20] },
+      { name: "Bv410", draw: articulated, duration: 8, margin: 56, exhaust: [-45, -15], lamp: [46, -18] },
+      { name: "Eagle V", draw: eagle, duration: 6, margin: 46, exhaust: [-32, -12], lamp: [38, -19] },
     ];
   }
 
@@ -46,8 +46,20 @@
 
   const canvas = document.getElementById("landscape");
   if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const raster = brush(ctx);
+  const artCtx = canvas.getContext("2d");
+  const artRaster = brush(artCtx);
+  // Anything that shines on its own goes to a second canvas, which stays bright at night.
+  const glowCanvas = document.createElement("canvas");
+  const glowCtx = glowCanvas.getContext("2d");
+  const glowRaster = brush(glowCtx);
+  let ctx = artCtx,
+    raster = artRaster;
+  function onGlow(paint) {
+    [ctx, raster] = [glowCtx, glowRaster];
+    paint();
+    [ctx, raster] = [artCtx, artRaster];
+  }
+  const lighting = createLighting(canvas, glowCanvas, () => draw());
   let zoom = 1;
   function box(x, y, dx, dy, color) {
     if (zoom === 1) return raster.box(x, y, dx, dy, color);
@@ -69,7 +81,8 @@
     last = 0,
     frame = 0,
     visible = true;
-  let background, townBack, townFront, roofLine, foreground, w, h, ground;
+  let sky, sun, clouds, hills, townBack, townFront, roofLine, foreground, w, h, ground;
+  let windows = [];
   // One grid for every drawing pass.
   const detail = 1;
   const snap = (value) => Math.round(value * detail) / detail;
@@ -81,6 +94,13 @@
     return layer;
   }
   const burnSites = [];
+  function sunPlace() {
+    return [
+      Math.round(w * 0.818),
+      Math.round(h * (w < h ? 0.17 : 0.285)),
+      Math.round(Math.min(w * 0.105, h * 0.065)),
+    ];
+  }
   function snag({ box, poly }, x, y, size, tone, lean) {
     const top = x + lean * size * 0.22;
     poly(
@@ -154,21 +174,33 @@
       box(0, y, w, h - y, levels[i]);
       for (let x = 0; x < w; x += 2) if (r() > 0.36) box(x, y - 1, 1, 1, levels[i]);
     }
-    const sx = Math.round(w * 0.818),
-      sy = Math.round(h * (w < h ? 0.17 : 0.285)),
-      R = Math.round(Math.min(w * 0.105, h * 0.065));
+    const [sx, sy, R] = sunPlace();
     function disc(x, y, rad, col) {
       for (let j = -rad; j <= rad; j++) {
         let dx = Math.round(Math.sqrt(rad * rad - j * j));
         box(x - dx, y + j, 2 * dx + 1, 1, col);
       }
     }
+    // The sky, sun and clouds are separate layers, so that each can move at its own pace.
+    sun = layer(() => {});
+    clouds = layer(() => {});
+    hills = layer(() => {});
+    const onSky = box,
+      onSun = brush(sun.getContext("2d")).box,
+      onCloud = brush(clouds.getContext("2d")).box;
+    // Clouds drift in a loop, so whatever leaves one side continues on the other.
+    const onLoop = (x, y, dx, dy, col) => {
+      for (const turn of [-w, 0, w]) if (x + turn < w && x + turn + dx > 0) onCloud(x + turn, y, dx, dy, col);
+    };
+    box = onSun;
     for (let i = 6; i > 0; i--) disc(sx, sy, R + Math.round(R * i * 0.28), "#ffb96a14");
+    box = onSky;
     for (let i = 0; i < w * 0.37; i++) {
       const x = r() * w,
         y = r() * h * 0.31;
       box(x, y, 1, 1, r() < 0.18 ? "#fce4b68a" : "#ffe6c438");
     }
+    box = onSun;
     disc(sx, sy, R, "#ffe5ae");
     for (let k = 0; k < 11; k++)
       disc(
@@ -177,6 +209,7 @@
         Math.floor(1 + r() * R * 0.18),
         "#e1955d34",
       );
+    box = onLoop;
     function cloud(x, y, length, ht, col, light) {
       let step = 0;
       for (let i = 0; i < length; i++) {
@@ -210,6 +243,7 @@
         y = h * (0.26 + r() * 0.22);
       box(x, y, 2 + r() * w * 0.125, r() > 0.8 ? 2 : 1, (r() < 0.4 ? pal[7] : pal[6]) + "54");
     }
+    box = onSun;
     for (let i = 0; i < 5; i++)
       box(sx - R * 1.65 + r() * R, sy + R * (0.3 + i * 0.16), R * (1.25 + r() * 1.45), 1, pal[3] + "b0");
 
@@ -226,6 +260,7 @@
         box(x, top, 1, h - top, col);
       }
     }
+    ({ box, poly } = brush(hills.getContext("2d")));
     ridge(0.457, h * 0.023, "#975770", 1);
     ridge(0.487, h * 0.018, "#744860", 2);
     // Each facade extends all the way down into the next bank of earth.
@@ -288,6 +323,7 @@
           const lit = r() < 0.105;
           const tint = lit ? (layer === 2 ? "#cd7851" : "#c47a61") : dark;
           box(xx, y, n, n + 1, tint);
+          if (lit) windows.push({ x: xx, y, n, layer, tint: n > 1 ? "#ffb762" : tint });
           if (n > 1) {
             box(xx, y + n + 1, n, 1, trim);
             if (lit) box(xx, y + 1, 1, n, "#ffb762");
@@ -318,6 +354,7 @@
     }
     townBack = layer(() => {});
     townFront = layer(() => {});
+    windows = [];
     ({ box, poly } = brush(townBack.getContext("2d")));
     for (let depth = 0; depth < 2; depth++) {
       let i = depth;
@@ -1919,10 +1956,10 @@
   }
 
   const roster = [
-    { name: "Czołg", draw: tank, duration: 9, margin: 76, exhaust: [-57, -19], muzzle: [71, -34] },
+    { name: "Czołg", draw: tank, duration: 9, margin: 76, exhaust: [-57, -19], muzzle: [71, -34], lamp: [52, -22] },
     { name: "Samolot wojskowy", draw: jet, duration: 6, margin: 55, altitude: 0.115 },
     { name: "Rakieta", draw: rocket, duration: 4, margin: 42, altitude: 0.115 },
-    { name: "BTR", draw: carrier, duration: 8, margin: 56, exhaust: [-52, -17], muzzle: [25, -34], burst: 4 },
+    { name: "BTR", draw: carrier, duration: 8, margin: 56, exhaust: [-52, -17], muzzle: [25, -34], burst: 4, lamp: [49, -20] },
     { name: "Samolot", draw: smallPlane, duration: 7, margin: 38, altitude: 0.115 },
     { name: "Goons", draw: footPatrol, duration: 7, margin: 117 },
     ...additionalVehicles(helicopter, truck, articulated, eagle, propPlane),
@@ -1958,7 +1995,8 @@
     shotTime = current.muzzle ? current.duration * between(0.32, 0.55) : Infinity;
   }
   nextUnit();
-  passStart = -current.duration * 0.485;
+  // The patrol runs into view while the opening is still bringing up the light.
+  passStart = -current.duration * (preference.matches ? 0.485 : 0.2);
   shotTime = Infinity;
   const blastOffsets = [0, 0.66, 1.48, 2.4, 2.86, 3.54],
     fallTime = (d) => 0.32 - d * 0.045;
@@ -1969,7 +2007,7 @@
     [0.21, 0.69, 0.27, 0.87, 0.3, 0.78],
   ];
   let cycle = 0;
-  function blasts(depth) {
+  function blasts(depth, plane) {
     const t = elapsed - salvoStart;
     const sizes = [9, 14, 20];
     for (let i = depth; i < 6; i += 3) {
@@ -1998,82 +2036,88 @@
         continue;
       }
       const a = age - fall,
-        r = noise(937 + i * 34 + cycle * 19);
-      ctx.save();
-      const f = Math.min(1, a / 3.2);
-      ctx.globalAlpha = Math.min(0.91, Math.max(0, 1 - f * f));
-      for (let j = 0; j < 12; j++) {
-        const side = (r() - 0.5) * size * (1 + f * 1.2),
-          rise = (0.35 + r()) * size;
-        const rad = size * (0.1 + 0.36 * r() + f * 0.47) * Math.min(1, a * 6);
-        if (rad < 1) continue;
-        const px = x + side + f * size * 1.2,
-          py = base - rise * (0.4 + f * 2.7) - a * 2;
-        fireball(px, py, rad, j % 2 ? "#433347" : "#574051");
-        fireball(px + rad * 0.18, py + rad * 0.28, rad * 0.72, a < 0.55 ? "#995043" : "#30293c");
+        seed = 937 + i * 34 + cycle * 19;
+      explosion(x, base, size, a, seed, depth);
+      blastLight(x, base - size * 0.6, size, a, plane);
+    }
+  }
+  // One explosion of the salvo, a called-in shell or a burst of flak.
+  function explosion(x, base, size, a, seed, depth, air = false) {
+    const r = noise(seed);
+    ctx.save();
+    const f = Math.min(1, a / 3.2);
+    ctx.globalAlpha = Math.min(0.91, Math.max(0, 1 - f * f));
+    for (let j = 0; j < 12; j++) {
+      const side = (r() - 0.5) * size * (1 + f * 1.2),
+        rise = (0.35 + r()) * size;
+      const rad = size * (0.1 + 0.36 * r() + f * 0.47) * Math.min(1, a * 6);
+      if (rad < 1) continue;
+      const px = x + side + f * size * 1.2,
+        py = base - rise * (0.4 + f * 2.7) - a * 2;
+      fireball(px, py, rad, j % 2 ? "#433347" : "#574051");
+      fireball(px + rad * 0.18, py + rad * 0.28, rad * 0.72, a < 0.55 ? "#995043" : "#30293c");
+    }
+    if (a < 0.88) {
+      const k = a / 0.88;
+      const bloom = Math.sin(Math.sqrt(k) * Math.PI);
+      ctx.globalAlpha = 1;
+      for (let j = 4; j >= 1; j--) {
+        const radius = Math.round(size * (1 + j * 0.48) * Math.max(0, 1 - a * 2.5));
+        if (radius > 1) fireball(x, base - size * 0.48, radius, "#ff93421e");
       }
-      if (a < 0.88) {
-        const k = a / 0.88;
-        const bloom = Math.sin(Math.sqrt(k) * Math.PI);
-        ctx.globalAlpha = 1;
-        for (let j = 4; j >= 1; j--) {
-          const radius = Math.round(size * (1 + j * 0.48) * Math.max(0, 1 - a * 2.5));
-          if (radius > 1) fireball(x, base - size * 0.48, radius, "#ff93421e");
-        }
-        for (let j = 0; j < 10; j++) {
-          const ang = j * 2.4,
-            rad = size * bloom * (0.24 + r() * 0.31);
-          const px = x + size * bloom * Math.cos(ang) * (0.69 + r() * 0.34),
-            py = base - size * bloom * (0.92 + Math.sin(ang) * (0.65 + r() * 0.26)) - k * size * 0.4;
-          fireball(px, py, rad, k > 0.6 ? "#884133" : "#dd5133");
-          fireball(px, py + rad * 0.19, rad * 0.7, k > 0.46 ? "#e46536" : "#ffb143");
-        }
-        fireball(
-          x,
-          base - size * bloom * 0.65,
-          size * bloom * (1 - k) * 0.73,
-          k < 0.28 ? "#fff5be" : "#ffcf60",
+      for (let j = 0; j < 10; j++) {
+        const ang = j * 2.4,
+          rad = size * bloom * (0.24 + r() * 0.31);
+        const px = x + size * bloom * Math.cos(ang) * (0.69 + r() * 0.34),
+          py = base - size * bloom * (0.92 + Math.sin(ang) * (0.65 + r() * 0.26)) - k * size * 0.4;
+        fireball(px, py, rad, k > 0.6 ? "#884133" : "#dd5133");
+        fireball(px, py + rad * 0.19, rad * 0.7, k > 0.46 ? "#e46536" : "#ffb143");
+      }
+      fireball(
+        x,
+        base - size * bloom * 0.65,
+        size * bloom * (1 - k) * 0.73,
+        k < 0.28 ? "#fff5be" : "#ffcf60",
+      );
+    }
+    // Dust clings to the surface long after the glow has faded.
+    if (a < 1.55 && !air) {
+      const z = a / 1.55;
+      ctx.globalAlpha = Math.min(1, 1.35 * (1 - z));
+      for (let n = -6; n <= 6; n++) {
+        const px = x + n * size * (0.14 + 0.29 * Math.sqrt(z));
+        const rad = (0.18 + 0.3 * r()) * size * Math.min(1, a * 8);
+        const py = base - 1 - r() * size * z * 0.72;
+        const tone = a < 0.24 ? "#a95338" : n % 2 ? "#543744" : "#403141";
+        fireball(px, py, rad, tone);
+        fireball(px, py + rad * 0.2, rad * 0.66, a < 0.37 ? "#dd783e" : "#332737");
+      }
+      ctx.globalAlpha = Math.max(0, 1 - z * 2.5);
+      for (let n = -3; n <= 3; n++) {
+        const dx = n * (0.28 + r() * 0.24) * size,
+          dy = (0.6 + r() * 1.7) * size * (1 - Math.abs(n) * 0.14);
+        const amp = Math.min(1, a * 5);
+        poly(
+          [
+            [x + n * 2 - 2, base],
+            [x + dx * amp, base - dy * amp],
+            [x + n * 2 + 2, base],
+          ],
+          n % 2 ? "#faac49" : "#ffda88",
         );
       }
-      // Dust clings to the surface long after the glow has faded.
-      if (a < 1.55) {
-        const z = a / 1.55;
-        ctx.globalAlpha = Math.min(1, 1.35 * (1 - z));
-        for (let n = -6; n <= 6; n++) {
-          const px = x + n * size * (0.14 + 0.29 * Math.sqrt(z));
-          const rad = (0.18 + 0.3 * r()) * size * Math.min(1, a * 8);
-          const py = base - 1 - r() * size * z * 0.72;
-          const tone = a < 0.24 ? "#a95338" : n % 2 ? "#543744" : "#403141";
-          fireball(px, py, rad, tone);
-          fireball(px, py + rad * 0.2, rad * 0.66, a < 0.37 ? "#dd783e" : "#332737");
-        }
-        ctx.globalAlpha = Math.max(0, 1 - z * 2.5);
-        for (let n = -3; n <= 3; n++) {
-          const dx = n * (0.28 + r() * 0.24) * size,
-            dy = (0.6 + r() * 1.7) * size * (1 - Math.abs(n) * 0.14);
-          const amp = Math.min(1, a * 5);
-          poly(
-            [
-              [x + n * 2 - 2, base],
-              [x + dx * amp, base - dy * amp],
-              [x + n * 2 + 2, base],
-            ],
-            n % 2 ? "#faac49" : "#ffda88",
-          );
-        }
-        ctx.globalAlpha = Math.max(0, 1 - z);
-      }
-      if (a < 1.3) {
-        for (let j = 0; j < 16; j++) {
-          const velocity = size * (1.9 + r() * 2.9),
-            ang = -3 + r() * 2.84;
-          const px = x + Math.cos(ang) * velocity * a,
-            py = base + Math.sin(ang) * velocity * a + size * 2.9 * a * a;
-          if (py < base) box(px, py, 1, 1 + depth, a < 0.44 ? "#ffe488" : "#e46f40");
-        }
-      }
-      ctx.restore();
+      ctx.globalAlpha = Math.max(0, 1 - z);
     }
+    if (a < 1.3) {
+      for (let j = 0; j < 16; j++) {
+        const velocity = size * (1.9 + r() * 2.9),
+          ang = -3 + r() * 2.84;
+        const px = x + Math.cos(ang) * velocity * a,
+          py = base + Math.sin(ang) * velocity * a + size * 2.9 * a * a;
+        if (py < base) box(px, py, 1, 1 + depth, a < 0.44 ? "#ffe488" : "#e46f40");
+      }
+    }
+    ctx.restore();
   }
   function skyline(canvas) {
     const pixels = canvas.getContext("2d").getImageData(0, 0, w, h).data;
@@ -2604,8 +2648,14 @@
         speed = 1 + r() * 3,
         phase = (r() + elapsed * 0.013 * speed) % 1;
       ctx.globalAlpha = Math.sin(phase * Math.PI) * (0.5 + 0.45 * Math.sin(i + elapsed * 2));
-      if (y > 0.32) box((x + phase * 50) % w, h * (0.78 - phase * 0.63), 1, 1, "#ffc471");
-      else box(x, h * y, 1, 1, "#ffecbb");
+      if (y > 0.32) {
+        const ex = (x + phase * 50) % w,
+          ey = h * (0.78 - phase * 0.63);
+        box(ex, ey, 1, 1, "#ffc471");
+        glowCtx.globalAlpha = Math.max(0, ctx.globalAlpha);
+        glowRaster.box(ex, ey, 1, 1, "#ff9a45");
+        glowCtx.globalAlpha = 1;
+      } else box(x, h * y, 1, 1, "#ffecbb");
     }
     ctx.restore();
     // Several banks of drifting mist cross the ridges.
@@ -3044,9 +3094,579 @@
     level.value = sceneSession?.getItem("scene.volume") ?? level.value;
     if (!preference.matches && sceneSession?.getItem("scene.sound") === "true") setEnabled(true);
     else ui();
-    return { frame, sync };
+    const hit = (name, vol, x = w / 2, rate = 1, cut = 9000, delay = 0) =>
+      play(name, vol, ((2 * x) / w - 1) * 0.9, rate * rnd(0.93, 1.08), cut, false, delay);
+    return { frame, sync, hit };
   }
   const sounds = soundScene();
+
+  // ---- Camera, light and time of day ----
+  const clamp01 = (n) => Math.max(0, Math.min(1, n));
+  const smooth = (n) => clamp01(n) ** 2 * (3 - 2 * clamp01(n));
+  const mix = (a, b, f) => a + (b - a) * f;
+  // How far each layer follows the camera.
+  const planes = { sky: 0.05, clouds: 0.16, hills: 0.26, back: 0.45, front: 0.8, near: 1.4 };
+  const camera = { x: 0, y: 0, aimX: 0, aimY: 0, lift: 0, zoom: 1, shakeX: 0, shakeY: 0 };
+  const pointer = { x: 0, y: 0, power: 0, inside: false };
+  let lights = [],
+    shocks = [],
+    sparks = [],
+    shells = [],
+    flares = [],
+    squadron = null;
+  let trauma = 0,
+    flash = 0,
+    night = 0,
+    lastElapsed = 0,
+    nextFlare = 0,
+    nextFlak = 0,
+    nextEmber = 0,
+    nextSquadron = 45;
+  // Seconds since the curtain went up. A cinematic opening starts before sunrise.
+  let openedAt = null,
+    cinematic = false,
+    skipped = 0;
+  const homeOpen = () => document.body.dataset.view === "start";
+  const running = () => openedAt === null ? 0 : elapsed - openedAt + skipped;
+  const OPENING = 4.2;
+
+  function open(withTitle) {
+    if (openedAt !== null) return;
+    openedAt = elapsed;
+    cinematic = withTitle && !preference.matches;
+  }
+  function skipOpening() {
+    if (cinematic && running() < OPENING) skipped += OPENING - running();
+  }
+  // 38 s of golden hour, dusk, 42 s of night, dawn.
+  function nightfall() {
+    if (!lighting?.ready || preference.matches) return 0;
+    const t = running();
+    if (cinematic && t < OPENING) return 1 - smooth((t - 1.15) / 2.7);
+    const phase = t % 114;
+    if (phase < 38) return 0;
+    if (phase < 56) return smooth((phase - 38) / 18);
+    return phase < 98 ? 1 : 1 - smooth((phase - 98) / 16);
+  }
+  function tones() {
+    const stops = [
+      [1, 1, 1, 1, 1, 1],
+      [0.98, 0.66, 0.68, 0.8, 0.62, 0.72],
+      [0.17, 0.2, 0.42, 0.34, 0.38, 0.66],
+    ];
+    const at = night * 2,
+      i = Math.min(1, Math.floor(at));
+    const tone = stops[i].map((value, k) => mix(value, stops[i + 1][k], at - i));
+    return { skyTone: tone.slice(0, 3), groundTone: tone.slice(3) };
+  }
+
+  const place = (plane) => [snap(-camera.x * planes[plane]), snap((camera.lift - camera.y) * planes[plane])];
+  function onPlane(plane, paint) {
+    ctx.save();
+    ctx.translate(...place(plane));
+    paint();
+    ctx.restore();
+  }
+  // Layers are exactly as wide as the screen. A mirrored strip fills the gap left by a shift.
+  function drawLayer(image, plane, drift = 0) {
+    const [dx, dy] = place(plane);
+    if (drift) {
+      const x = Math.round((((dx + drift) % w) + w) % w);
+      ctx.drawImage(image, x, dy);
+      if (x) ctx.drawImage(image, x - w, dy);
+      return;
+    }
+    ctx.drawImage(image, dx, dy);
+    const gap = Math.abs(dx);
+    if (gap) {
+      ctx.save();
+      ctx.translate(dx > 0 ? gap : 2 * w - gap, dy);
+      ctx.scale(-1, 1);
+      if (dx > 0) ctx.drawImage(image, 0, 0, gap, h, 0, 0, gap, h);
+      else ctx.drawImage(image, w - gap, 0, gap, h, w - gap, 0, gap, h);
+      ctx.restore();
+    }
+    if (dy < 0) ctx.drawImage(image, 0, h - 1, w, 1, 0, h + dy, w, -dy);
+  }
+
+  function light(x, y, radius, tint, power, plane, angle) {
+    if (power < 0.02 || lights.length >= 32) return;
+    const [dx, dy] = plane ? place(plane) : [0, 0];
+    lights.push({ x: x + dx, y: y + dy, radius, tint, power, angle });
+  }
+  const FIRE = [1, 0.55, 0.24],
+    LAMP = [1, 0.72, 0.38],
+    WHITE = [1, 0.93, 0.76];
+  function blastLight(x, y, size, a, plane) {
+    if (a < 1.4) light(x, y, size * 9.5, FIRE, 2 * Math.exp(-a * 4.2) * Math.min(1, a * 40), plane);
+  }
+  function shock(x, y, power, plane) {
+    const [dx, dy] = plane ? place(plane) : [0, 0];
+    shocks.push({ x: x + dx, y: y + dy, power, born: elapsed });
+  }
+  function shake(amount) {
+    trauma = Math.min(1, trauma + amount);
+  }
+  function scatter(x, y, count, speed, tint, spread = Math.PI * 2, aim = -Math.PI / 2) {
+    for (let i = 0; i < count && sparks.length < 420; i++) {
+      const angle = aim + (Math.random() - 0.5) * spread,
+        velocity = speed * between(0.25, 1);
+      sparks.push({
+        x,
+        y,
+        vx: Math.cos(angle) * velocity,
+        vy: Math.sin(angle) * velocity,
+        age: 0,
+        life: between(0.35, 1.15),
+        fall: 210,
+        tint,
+      });
+    }
+  }
+
+  // A shell called in with a click. Aimed at the sky it bursts in the air.
+  function strike(x, y) {
+    const [dx, dy] = place("front");
+    x -= dx;
+    y -= dy;
+    const air = y < roofLine[1][Math.max(0, Math.min(w - 1, Math.round(x)))] - 4;
+    if (shells.filter((shell) => shell.called).length >= 7) return;
+    shells.push({ x, y, air, called: true, size: air ? 15 : 22, born: elapsed, fall: 0.26, seed: elapsed * 997 });
+    sounds.hit("rush", 0.1, x);
+  }
+  function drawShells() {
+    for (const { x, y, air, size, born, fall, seed } of shells) {
+      const age = elapsed - born;
+      if (age < fall) {
+        const f = age / fall,
+          side = x > w / 2 ? 1 : -1;
+        const px = x + side * 46 * (1 - f),
+          py = mix(-12, y, f);
+        for (let j = 0; j < 30; j++)
+          box(px + side * j * 0.32, py - j, j < 12 ? 2 : 1, 1, j < 5 ? "#fff5b8" : j < 14 ? "#fdba70" : "#f5794c88");
+      } else {
+        explosion(x, y, size, age - fall, seed, air ? 0 : 2, air);
+        blastLight(x, y - size * 0.5, size * 1.15, age - fall, "front");
+      }
+    }
+  }
+
+  function drawSparks() {
+    for (const { x, y, vx, vy, age, life, tint } of sparks) {
+      const f = age / life;
+      ctx.globalAlpha = 1 - f * f;
+      const col = f < 0.25 ? "#fff6d0" : tint;
+      box(x, y, 1, 1, col);
+      ctx.globalAlpha *= 0.55;
+      box(x - vx * 0.012, y - vy * 0.012, 1, 1, col);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Three jets in echelon, low over the title.
+  const wingmen = [
+    [0, 0.085],
+    [-66, 0.135],
+    [-132, 0.06],
+  ];
+  function launchSquadron() {
+    squadron = { born: elapsed, passed: false };
+    nextSquadron = elapsed + between(48, 75);
+    sounds.hit("flyby", 0.5, w * 0.3, 1.1);
+  }
+  function drawSquadron() {
+    if (!squadron) return;
+    const age = elapsed - squadron.born,
+      head = -70 + (w + 320) * (age / 1.35);
+    for (const [back, height] of wingmen) {
+      const x = head + back,
+        y = Math.round(h * height + 14);
+      const fade = clamp01(1.5 - age / 1.9);
+      // Vapour trails thin out from the tail.
+      for (let k = 0; k < 34; k++) {
+        const x0 = x - 40 - k * 15;
+        if (x0 < -20 || x0 > w) continue;
+        ctx.globalAlpha = 0.5 * fade * (1 - k / 34) ** 1.4;
+        const wide = 1 + Math.floor(k / 9);
+        box(x0, y - 1 - Math.floor(wide / 2), 15, wide, "#ffe9d2");
+        box(x0, y + 5 + Math.floor(wide / 2), 15, 1, "#f2b99a");
+      }
+      ctx.globalAlpha = 1;
+      if (x > w + 80) continue;
+      ctx.save();
+      ctx.translate(Math.round(x), y);
+      jet();
+      ctx.restore();
+      onGlow(() => {
+        const flame = 9 + (Math.floor(elapsed * 40 + back) % 4) * 3;
+        ctx.save();
+        ctx.translate(Math.round(x), y);
+        box(-44 - flame, 0, flame, 3, "#ff7a32");
+        box(-44 - flame * 0.6, 1, flame * 0.6, 1, "#fff0c0");
+        ctx.restore();
+      });
+      light(x - 48, y, 74, FIRE, 1.1);
+    }
+  }
+
+  // ---- Night ----
+  const stars = Array.from({ length: 110 }, (_, i) => {
+    const r = noise(4000 + i * 77);
+    r();
+    return { x: r(), y: r() * 0.44, size: r() > 0.93 ? 2 : 1, beat: r() * 9, tone: r() > 0.7 ? "#ffe3b8" : "#cfdcff" };
+  });
+  const beams = [
+    { x: 0.14, angle: -1.2, rate: 0.31, phase: 0 },
+    { x: 0.46, angle: -1.7, rate: 0.23, phase: 2.1 },
+    { x: 0.88, angle: -1.9, rate: 0.27, phase: 4.4 },
+  ];
+  function aircraft() {
+    if (current.altitude == null) return null;
+    const scale = scaleFor(current),
+      margin = Math.ceil(current.margin * scale);
+    const x = -margin + (w + 2 * margin) * ((elapsed - passStart) / current.duration);
+    return x > -20 && x < w + 20 ? { x, y: flightLevel(scale) } : null;
+  }
+  function flightLevel(scale) {
+    return Math.max(current === roster[6] ? 36 : Math.ceil(22 * scale), Math.round(h * 0.095));
+  }
+  function moon() {
+    const x = Math.round(w * (w < 360 ? 0.2 : 0.15)),
+      y = Math.round(h * mix(0.6, 0.17, smooth((night - 0.35) / 0.65))),
+      R = Math.round(Math.min(w * 0.06, h * 0.045));
+    ctx.globalAlpha = 0.9 * smooth((night - 0.3) * 2.5);
+    for (let j = -R; j <= R; j++) {
+      const span = Math.round(Math.sqrt(R * R - j * j));
+      box(x - span, y + j, span * 2 + 1, 1, "#c9d4f2");
+      box(x - span, y + j, Math.max(1, Math.round(span * 0.5)), 1, "#97a5d0");
+    }
+    for (const [cx, cy, size] of [
+      [-0.2, -0.4, 0.3],
+      [0.35, 0.15, 0.36],
+      [-0.15, 0.5, 0.2],
+    ])
+      fireball(x + cx * R, y + cy * R, size * R, "#a9b6dd");
+    ctx.globalAlpha = 1;
+  }
+  function searchlights() {
+    const target = aircraft();
+    for (const beam of beams) {
+      const x = w * beam.x,
+        y = h * 0.62,
+        length = h * 0.78;
+      const half = target ? 0.035 : 0.05;
+      const at = (angle, distance) => [x + Math.cos(angle) * distance, y + Math.sin(angle) * distance];
+      const shade = ctx.createLinearGradient(x, y, ...at(beam.angle, length));
+      shade.addColorStop(0, "#d3e4ffb8");
+      shade.addColorStop(0.45, "#a9c6ff52");
+      shade.addColorStop(1, "#8fb0ff00");
+      ctx.globalAlpha = 0.62 * smooth((night - 0.45) * 2.2);
+      ctx.fillStyle = shade;
+      for (const spread of [half, half * 0.45]) {
+        ctx.beginPath();
+        ctx.moveTo(x - 2, y);
+        ctx.lineTo(...at(beam.angle - spread, length));
+        ctx.lineTo(...at(beam.angle + spread, length));
+        ctx.lineTo(x + 2, y);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (target) light(target.x, target.y, 58, [0.82, 0.9, 1], 1.7 * smooth((night - 0.5) * 2));
+  }
+  function cover(image, plane) {
+    ctx.globalCompositeOperation = "destination-out";
+    drawLayer(image, plane);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  // Everything here is hidden by the hills and houses standing in front of it.
+  function nightSky() {
+    if (night > 0.02) {
+      for (const { x, y, size, beat, tone } of stars) {
+        ctx.globalAlpha = smooth(night * 1.3 - 0.3) * (0.62 + 0.38 * Math.sin(beat + elapsed * 2.3));
+        box(x * w, y * h, size, size, tone);
+      }
+      ctx.globalAlpha = 1;
+      moon();
+      ctx.globalCompositeOperation = "destination-out";
+      drawLayer(clouds, "clouds", cloudDrift());
+      ctx.globalCompositeOperation = "source-over";
+      searchlights();
+      cover(hills, "hills");
+      cover(townBack, "back");
+    }
+    litWindows("back");
+    cover(townFront, "front");
+    litWindows("front");
+  }
+  function litWindows(plane) {
+    const [dx, dy] = place(plane);
+    windows.forEach(({ x, y, n, layer, tint }, i) => {
+      if ((layer === 2) !== (plane === "front")) return;
+      // Now and then somebody turns a lamp off.
+      const awake = Math.sin(i * 12.9 + Math.floor(elapsed / 7 + i * 0.37) * 4.1) > -0.72;
+      ctx.globalAlpha = awake ? mix(0.1, 0.85, night) : 0.05;
+      box(x + dx, y + dy, n, n + 1, tint);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFlares() {
+    for (const flare of flares) {
+      const age = elapsed - flare.born;
+      if (age < 1) {
+        const y = mix(h * 0.7, flare.y, 1 - (1 - age) ** 2);
+        for (let j = 0; j < 16; j++) {
+          ctx.globalAlpha = 1 - j / 16;
+          box(flare.x + Math.sin(j * 0.7 + age * 20) * 0.7, y + j * 2, 1, 2, j < 4 ? "#fff3cf" : "#ff9f5a");
+        }
+        ctx.globalAlpha = 1;
+        light(flare.x, y, 44, LAMP, 0.8);
+        continue;
+      }
+      const burn = age - 1,
+        x = flare.x + Math.sin(burn * 0.9 + flare.x) * 9 + burn * 2.2,
+        y = flare.y + burn * 8.5;
+      const power = Math.min(1, burn * 5) * smooth((9 - burn) / 2) * (0.86 + 0.14 * Math.sin(burn * 31) * Math.sin(burn * 17));
+      flare.now = { x, y, power };
+      for (let j = 0; j < 9; j++) {
+        ctx.globalAlpha = 0.24 * power * (1 - j / 9);
+        fireball(x - j * 1.6 + Math.sin(burn * 2 + j) * 2, y - 6 - j * 5, 1.5 + j * 0.6, "#e8dccd");
+      }
+      ctx.globalAlpha = Math.min(1, power);
+      // Parachute, lines and the burning charge.
+      poly([[x - 6, y - 12], [x - 3, y - 16], [x + 3, y - 16], [x + 6, y - 12]], "#f4e6d2");
+      for (const side of [-5, 5]) for (let j = 0; j < 9; j += 2) box(x + side * (1 - j / 9), y - 11 + j, 1, 1, "#c9b7a8");
+      fireball(x, y, 2.4, "#fffbe6");
+      ctx.globalAlpha = 1;
+      light(x, y, 215, WHITE, 1.25 * power);
+    }
+  }
+  function headlights(x, y, scale, plane) {
+    const dark = smooth((night - 0.3) * 2);
+    if (!current.lamp || dark < 0.02) return;
+    const [lx, ly] = [x + current.lamp[0] * scale, y + current.lamp[1] * scale];
+    light(lx - 4, ly, 170, LAMP, 1.9 * dark, plane, 0.07);
+    light(lx, ly, 34, LAMP, 0.9 * dark, plane);
+    onGlow(() => {
+      const [dx, dy] = place(plane);
+      const shade = ctx.createLinearGradient(lx + dx, 0, lx + dx + 120, 0);
+      shade.addColorStop(0, "#ffd58a70");
+      shade.addColorStop(1, "#ffb65c00");
+      ctx.globalAlpha = dark;
+      ctx.fillStyle = shade;
+      ctx.beginPath();
+      ctx.moveTo(lx + dx, ly + dy - 1);
+      ctx.lineTo(lx + dx + 120, ly + dy - 12);
+      ctx.lineTo(lx + dx + 120, y + dy);
+      ctx.lineTo(lx + dx, ly + dy + 2);
+      ctx.fill();
+      box(lx + dx - 1, ly + dy - 1, 3, 3, "#fff3cf");
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  const cloudDrift = () => elapsed * 2.6;
+
+  // Everything that depends on the time between two frames.
+  function advance(dt) {
+    const crossed = (at) => lastElapsed < at && elapsed >= at;
+    if (openedAt === null && elapsed > 1.5) open(false);
+    const t = running();
+    night = nightfall();
+
+    const opening = cinematic ? 1 - (1 - clamp01(t / 2.9)) ** 4 : 1;
+    camera.lift = 105 * (1 - opening);
+    camera.zoom = 1 + 0.34 * (1 - opening);
+    const ease = 1 - Math.exp(-dt * 4.2);
+    camera.x += (camera.aimX * 15 + Math.sin(elapsed * 0.21) * 3 - camera.x) * ease;
+    camera.y += (camera.aimY * 6 - camera.y) * ease;
+    trauma = Math.max(0, trauma - dt * 1.35);
+    const throwBy = trauma * trauma * 9;
+    camera.shakeX = throwBy * Math.sin(elapsed * 71) * Math.cos(elapsed * 23);
+    camera.shakeY = throwBy * Math.sin(elapsed * 83 + 2) * Math.cos(elapsed * 31);
+    flash *= Math.exp(-dt * 6.5);
+    pointer.power += ((pointer.inside && homeOpen() ? 1 : 0) - pointer.power) * ease;
+
+    for (const spark of sparks) {
+      spark.age += dt;
+      spark.vy += spark.fall * dt;
+      spark.vx *= 1 - dt * 1.4;
+      spark.x += spark.vx * dt;
+      spark.y += spark.vy * dt;
+    }
+    sparks = sparks.filter((spark) => spark.age < spark.life);
+    shocks = shocks.filter((ring) => elapsed - ring.born < 0.95);
+    flares = flares.filter((flare) => elapsed - flare.born < 10);
+
+    for (let i = 0; i < 6; i++) {
+      const depth = i % 3;
+      if (!crossed(salvoStart + blastOffsets[i] + fallTime(depth))) continue;
+      shake([0.1, 0.2, 0.42][depth]);
+      if (depth < 2) continue;
+      flash = Math.max(flash, 0.5);
+      shock(w * plans[cycle][i], h * 0.73, 6, "front");
+    }
+    for (const shell of shells) {
+      if (!crossed(shell.born + shell.fall)) continue;
+      if (!shell.called) continue;
+      shake(shell.air ? 0.26 : 0.46);
+      flash = Math.max(flash, 0.7);
+      shock(shell.x, shell.y - 5, shell.air ? 7 : 9, "front");
+      const [dx, dy] = place("front");
+      scatter(shell.x + dx, shell.y + dy - 4, 26, 190, "#ff9d4a", shell.air ? Math.PI * 2 : 2.7);
+      sounds.hit("boom", shell.air ? 0.4 : 0.62, shell.x, shell.air ? 1.35 : 1);
+    }
+    shells = shells.filter((shell) => elapsed - shell.born < 3.8);
+
+    if (squadron) {
+      const age = elapsed - squadron.born;
+      if (!squadron.passed && age > 0.62) {
+        squadron.passed = true;
+        shock(w * 0.5, h * 0.12, 7);
+        shake(0.3);
+      }
+      if (age > 3.4) squadron = null;
+    } else if (elapsed > nextSquadron && night < 0.3) launchSquadron();
+
+    // The night belongs to searchlights, flares and flak.
+    const target = aircraft();
+    for (const beam of beams) {
+      const idle = -Math.PI / 2 + 0.62 * Math.sin(elapsed * beam.rate + beam.phase);
+      const aim = target ? Math.atan2(target.y - h * 0.62, target.x - w * beam.x) : idle;
+      beam.angle += (aim - beam.angle) * (1 - Math.exp(-dt * (target ? 3.4 : 1.6)));
+    }
+    if (night > 0.75 && running() > OPENING) {
+      if (elapsed > nextFlare) {
+        nextFlare = elapsed + between(5, 8);
+        flares.push({ x: w * between(0.1, 0.82), y: h * between(0.13, 0.26), born: elapsed });
+        sounds.hit("rush", 0.08, w / 2, 0.7);
+      }
+      if (target && elapsed > nextFlak) {
+        nextFlak = elapsed + between(0.22, 0.6);
+        const x = target.x + between(-70, 90),
+          y = target.y + between(-22, 34);
+        shells.push({ x, y, air: true, size: between(5, 8), born: elapsed, fall: 0, seed: elapsed * 991 });
+        sounds.hit("crack", 0.12, x, 0.6, 1800);
+      }
+    }
+    // The hot half of the title keeps smouldering.
+    if (title.smoulder && homeOpen() && elapsed > nextEmber && sparks.length < 300) {
+      nextEmber = elapsed + 0.07;
+      const { x, y, wide, high } = title.smoulder;
+      sparks.push({
+        x: x + Math.random() * wide,
+        y: y + high * between(0, 0.9),
+        vx: between(-4, 14),
+        vy: between(-34, -14),
+        age: 0,
+        life: between(0.8, 2.2),
+        fall: -9,
+        tint: Math.random() < 0.5 ? "#ff8a3c" : "#ffb65c",
+      });
+    }
+    lastElapsed = elapsed;
+  }
+
+  // ---- Title and buttons above the canvas ----
+  const title = {
+    home: document.querySelector(".home"),
+    heading: document.querySelector("#title"),
+    heat: document.querySelector(".letters .heat"),
+    tilt: "",
+    glow: 0,
+    ready: false,
+    smoulder: null,
+  };
+  const unitSize = () => canvas.clientWidth / w;
+  function measureTitle() {
+    title.smoulder = null;
+    if (!title.ready) return;
+    const hot = document.querySelectorAll(".hot-letter");
+    if (!hot.length || !homeOpen()) return;
+    const first = hot[0].getBoundingClientRect(),
+      last = hot[hot.length - 1].getBoundingClientRect(),
+      unit = unitSize();
+    if (!first.width) return;
+    title.smoulder = {
+      x: first.left / unit,
+      y: first.top / unit,
+      wide: (last.right - first.left) / unit,
+      high: first.height / unit,
+    };
+  }
+  function moveTitle() {
+    if (!title.heading || preference.matches || !homeOpen()) return;
+    const unit = unitSize();
+    const tilt =
+      `perspective(1100px) translate(${(camera.x * unit * 0.32).toFixed(1)}px, ${(camera.y * unit * 0.4).toFixed(1)}px) ` +
+      `rotateY(${(camera.x * 0.42).toFixed(2)}deg) rotateX(${(-camera.y * 0.75).toFixed(2)}deg)`;
+    if (tilt !== title.tilt) title.heading.style.transform = title.tilt = tilt;
+    const jolt = trauma > 0.02 ? `${(-camera.shakeX * unit * 0.8).toFixed(1)}px ${(-camera.shakeY * unit * 0.8).toFixed(1)}px` : "";
+    if (title.home.style.translate !== jolt) title.home.style.translate = jolt;
+    const heat = title.smoulder ? Math.round(clamp01(flash * 0.85) * 25) / 25 : 0;
+    if (heat !== title.glow) title.heat?.setAttribute("opacity", (title.glow = heat));
+  }
+
+  // Used by the opening of the title. Coordinates are in CSS pixels.
+  const scene = {
+    open,
+    skipOpening,
+    get still() {
+      return preference.matches;
+    },
+    impact(left, top, power, hot) {
+      const unit = unitSize(),
+        x = left / unit,
+        y = top / unit;
+      shake(0.2 * power);
+      flash = Math.max(flash, 0.3 * power);
+      shock(x, y, 3.2 * power);
+      scatter(x, y, Math.round(20 * power), 170 * power, hot ? "#ff8a3c" : "#ffd9a0");
+      embersOfImpact.push({ x, y, born: elapsed, power, hot });
+      sounds.hit("boom", 0.24 * power, x, hot ? 1.25 : 1.5, 4200);
+      sounds.hit("crack", 0.1 * power, x, 0.7, 5200);
+    },
+    flyby: launchSquadron,
+    settle() {
+      title.ready = true;
+      measureTitle();
+    },
+    // Leaving for the first game: everything fires at once.
+    salute() {
+      if (preference.matches) return;
+      flash = 1;
+      shake(0.9);
+      shock(w / 2, h * 0.36, 14);
+      for (const x of [0.18, 0.38, 0.62, 0.82])
+        shells.push({ x: w * x, y: h * 0.735, air: false, called: true, size: 22, born: elapsed, fall: 0.02 + x * 0.12, seed: x * 9999 });
+    },
+  };
+  window.scena = scene;
+  let embersOfImpact = [];
+  function impactLights() {
+    embersOfImpact = embersOfImpact.filter((hit) => elapsed - hit.born < 0.9);
+    for (const { x, y, born, power, hot } of embersOfImpact)
+      light(x, y, 118 * power, hot ? FIRE : WHITE, 1.15 * power * Math.exp(-(elapsed - born) * 8.5));
+  }
+
+  addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    camera.aimX = (event.clientX / innerWidth) * 2 - 1;
+    camera.aimY = (event.clientY / innerHeight) * 2 - 1;
+    const unit = unitSize();
+    Object.assign(pointer, { x: event.clientX / unit, y: event.clientY / unit, inside: true });
+  });
+  document.documentElement.addEventListener("pointerleave", () => {
+    camera.aimX = camera.aimY = 0;
+    pointer.inside = false;
+  });
+  addEventListener("pointerdown", (event) => {
+    if (event.button || preference.matches || !homeOpen()) return;
+    if (event.target.closest("button, a, input, #tools, #help")) return;
+    const unit = unitSize();
+    strike(event.clientX / unit, event.clientY / unit);
+  });
 
   function draw() {
     if (elapsed - passStart >= current.duration + 0.35) {
@@ -3054,50 +3674,123 @@
       nextUnit();
     }
     if (elapsed > skyPass.end) skyPass = newSkyPass(elapsed + between(10, 19));
-    ctx.setTransform(detail, 0, 0, detail, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(background, 0, 0);
     if (elapsed > salvoStart + 7.3) {
       salvoStart = elapsed + between(4, 9);
       cycle = (cycle + 1) % plans.length;
     }
+    lights = [];
+    glowCtx.setTransform(1, 0, 0, 1, 0, 0);
+    glowCtx.clearRect(0, 0, w, h);
+    ctx.setTransform(detail, 0, 0, detail, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    box(0, 0, w, h, "#13182f");
+    onGlow(nightSky);
+
+    const [sunX, sunY] = sunPlace(),
+      sunset = night * h * 0.29;
+    drawLayer(sky, "sky");
+    ctx.drawImage(sun, place("sky")[0], Math.round(place("sky")[1] + sunset));
+    drawLayer(clouds, "clouds", cloudDrift());
+    drawLayer(hills, "hills");
     skyTracers("far");
-    blasts(0);
-    ctx.drawImage(townBack, 0, 0);
-    blasts(1);
-    ctx.drawImage(townFront, 0, 0);
+    onPlane("back", () => blasts(0, "back"));
+    drawLayer(townBack, "back");
+    onPlane("front", () => blasts(1, "front"));
+    drawLayer(townFront, "front");
     atmosphere();
-    distantFire();
+    onPlane("front", distantFire);
     skyTracers("middle");
-    blasts(2);
-    edge();
+    drawSquadron();
+    onPlane("front", () => {
+      blasts(2, "front");
+      drawShells();
+      edge();
+    });
+    for (const { x, y, phase } of burnSites) {
+      const flicker = 0.9 + 0.2 * Math.sin(elapsed * 9 + phase) * Math.sin(elapsed * 5.3 + phase);
+      light(x, y - 4, 82, FIRE, flicker * mix(0.42, 1.15, night), "front");
+    }
+
     const age = elapsed - passStart;
     const progress = age / current.duration;
     const spriteScale = scaleFor(current);
     const margin = Math.ceil(current.margin * spriteScale);
     const x = -margin + (w + 2 * margin) * progress;
-    const y = current.altitude
-      ? Math.max(current === roster[6] ? 36 : Math.ceil(22 * spriteScale), Math.round(h * 0.095))
-      : ground;
+    const y = current.altitude ? flightLevel(spriteScale) : ground;
+    const plane = current.altitude ? "sky" : "front";
     ctx.save();
+    if (!current.altitude) ctx.translate(...place("front"));
     ctx.translate(snap(x), snap(y));
     zoom = spriteScale;
     const speed = (w + 2 * margin) / (spriteScale * current.duration);
     if (current.exhaust) exhaustTrail(current.exhaust, age, speed);
     current.draw(elapsed, x + margin);
+    // Lit windows must not shine through whoever is passing in front of them.
+    glowCtx.save();
+    glowCtx.setTransform(ctx.getTransform());
+    glowCtx.globalCompositeOperation = "destination-out";
+    onGlow(() => current.draw(elapsed, x + margin));
+    glowCtx.restore();
     sounds.frame(x, x + margin, age);
     if (current.muzzle) {
       for (let i = 0; i < (current.burst ?? 1); i++) {
-        gunshot(current.muzzle, age - shotTime - i * 0.26, speed);
+        const since = age - shotTime - i * 0.26;
+        gunshot(current.muzzle, since, speed);
+        if (since >= 0 && since < 0.16) {
+          const [tipX, tipY] = current.muzzle;
+          light(x + (tipX + 8) * spriteScale, y + tipY * spriteScale, 130, LAMP, 2.2 * (1 - since / 0.16), plane);
+        }
       }
     }
     ctx.restore();
     zoom = 1;
-    wire();
-    ctx.drawImage(foreground, 0, 0);
-    lanterns();
-    trenchCrew();
+    headlights(x, y, spriteScale, plane);
+    onPlane("near", wire);
+    drawLayer(foreground, "near");
+    onPlane("near", () => {
+      lanterns();
+      trenchCrew();
+    });
+    if (w >= 260)
+      for (const fraction of [0.33, 0.65])
+        light(w * fraction, h - 19, 96, LAMP, (0.94 + 0.06 * Math.sin(elapsed * 11)) * mix(0.35, 1.2, night), "near");
     skyTracers("near");
+    impactLights();
+    light(pointer.x, pointer.y, 92, LAMP, 0.55 * pointer.power * mix(0.35, 1, night));
+    onGlow(() => {
+      skyTracers("near");
+      skyTracers("middle");
+      drawFlares();
+      drawSparks();
+    });
+    moveTitle();
+
+    if (!lighting?.ready) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(glowCanvas, 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      return;
+    }
+    const t = running(),
+      still = preference.matches;
+    const dawn = cinematic ? 1 + 0.75 * smooth((t - 1.4) / 1.4) * (1 - smooth((t - 3.6) / 4)) : 1;
+    const breath = 1 + 0.12 * Math.sin(elapsed * 0.7);
+    lighting.render({
+      ...tones(),
+      lights,
+      shocks: shocks.map(({ x, y, power, born }) => {
+        const since = elapsed - born;
+        return [x, y, 6 + since * 330, power * (1 - since / 0.95) ** 1.5];
+      }),
+      fires: burnSites.map(({ x, y }) => [x + place("front")[0], y + place("front")[1]]),
+      sun: [sunX + place("sky")[0], sunY + place("sky")[1] + sunset, 1.5 * dawn * breath * (1 - smooth(night * 1.25))],
+      camera: [camera.shakeX, camera.shakeY, camera.zoom],
+      time: elapsed,
+      flash: still ? 0 : flash,
+      exposure: still ? 1 : openedAt === null ? 0 : clamp01(t / (cinematic ? 0.55 : 0.4)),
+      bars: cinematic ? 0.1 * (1 - smooth((t - 1.9) / 1.1)) : 0,
+      night,
+    });
   }
   function fitMenu() {
     const home = document.querySelector(".home");
@@ -3117,6 +3810,16 @@
         size +
         ")";
     } else if (home) home.style.removeProperty("transform");
+  }
+  // Rubble and nearer houses hide some of the lit windows.
+  function dropCoveredWindows() {
+    const pixels = [townBack, townFront].map((image) => image.getContext("2d").getImageData(0, 0, w, h).data);
+    windows = windows.filter(({ x, y, n, layer, tint }) => {
+      if (x < 0 || x >= w) return false;
+      const at = ((n > 1 ? y + 1 : y) * w + x) * 4,
+        data = pixels[layer === 2 ? 1 : 0];
+      return [1, 3, 5].every((k, i) => parseInt(tint.slice(k, k + 2), 16) === data[at + i]);
+    });
   }
   function resize() {
     const oldProgress = (elapsed - passStart) / current.duration;
@@ -3138,26 +3841,37 @@
     canvas.style.height = h * unit + "px";
     roster[5].duration = (w + 2 * roster[5].margin) / 119;
     passStart = elapsed - oldProgress * current.duration;
-    canvas.width = w * detail;
-    canvas.height = h * detail;
+    canvas.width = glowCanvas.width = w * detail;
+    canvas.height = glowCanvas.height = h * detail;
+    lighting?.resize(w, h, Math.round(unit * dpr));
     ground = Math.round(h * 0.79);
     fitMenu();
-    background = layer(terrain);
+    sky = layer(terrain);
     roofLine = [skyline(townBack), skyline(townFront)];
+    dropCoveredWindows();
     foreground = layer((p) => {
       trench(p);
       trenchLight(p);
     });
+    measureTitle();
     draw();
   }
+  // Full frame rate, unless drawing takes too long on this computer.
+  let pause = 12,
+    cost = 0;
   function tick(time) {
-    if (last && time - last < 24) {
+    if (last && time - last < pause) {
       frame = requestAnimationFrame(tick);
       return;
     }
-    if (last) elapsed += Math.min(0.1, (time - last) / 1000);
+    const dt = last ? Math.min(0.1, (time - last) / 1000) : 0;
+    elapsed += dt;
     last = time;
+    const began = performance.now();
+    advance(dt);
     draw();
+    cost += (performance.now() - began - cost) * 0.04;
+    if (cost > 11) pause = 24;
     frame = requestAnimationFrame(tick);
   }
   function updateMotion() {

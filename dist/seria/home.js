@@ -123,6 +123,7 @@ function showPanel(view) {
   const heading = active.querySelector("h1,h2");
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
+  raiseCurtain(view);
 }
 
 function renderMenu(label, error, previousDay) {
@@ -222,6 +223,7 @@ async function startPatrol(previousDay) {
     return;
   }
   if (packaged) {
+    window.scena?.salute();
     start.disabled = $("#yesterday").disabled = true;
     try {
       const response = await chrome.runtime.sendMessage({ type: "start", previousDay });

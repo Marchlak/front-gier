@@ -637,3 +637,96 @@ dd {
 .actions #yesterday {
   font-size: clamp(14px, 2vh, 20px);
 }
+
+/* Light pass, title and buttons of the home screen */
+#lighting {
+  right: auto;
+  bottom: auto;
+}
+#title {
+  will-change: transform;
+}
+#title .letter,
+.wings > * {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+}
+.gleam {
+  opacity: 0.72;
+}
+.actions :is(button, a)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, #fff6 47%, #fffa 50%, #fff6 53%, transparent 65%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  pointer-events: none;
+}
+.actions .secondary::after {
+  opacity: 0.4;
+}
+.actions :is(button, a) {
+  transition:
+    translate 140ms cubic-bezier(0.2, 1.6, 0.4, 1),
+    filter 140ms ease,
+    box-shadow 200ms ease;
+}
+.actions :is(button, a):hover {
+  box-shadow:
+    0 7px #171321,
+    0 0 46px #ff9d4a73,
+    inset 0 3px #fff5,
+    inset 0 -4px #10121e43;
+}
+.actions :is(button, a):active {
+  box-shadow:
+    0 1px #171321,
+    inset 0 3px #fff5,
+    inset 0 -4px #10121e43;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-view="start"] .panel {
+    cursor: crosshair;
+  }
+  .actions :is(button, a):hover::after {
+    background-position: -60% 0;
+    transition: background-position 620ms ease-out;
+  }
+  .gleam {
+    animation: gleam 8s linear 4.5s infinite;
+  }
+  .gleam.late {
+    animation-delay: 4.58s;
+  }
+  .wings .icon {
+    animation: star 8s ease-in-out 4.2s infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .actions :is(button, a) {
+    transition: none;
+  }
+}
+/* Moves x instead of transform: a composited layer would blur the pixel letters. */
+@keyframes gleam {
+  0% {
+    x: -14px;
+  }
+  15%,
+  100% {
+    x: 92px;
+  }
+}
+@keyframes star {
+  0%,
+  9%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  4% {
+    transform: scale(1.28) rotate(36deg);
+    filter: brightness(1.7);
+  }
+}
