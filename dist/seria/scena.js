@@ -274,7 +274,7 @@
   // Models live in modele/. Each one knows its own way across the scene, its lights, hits and sounds.
   const { units: planesAndRockets, paintBody } = createAircraft();
   const { rig, ...patrol } = createPatrol();
-  const units = { ...createVehicles(), ...planesAndRockets, ...patrol };
+  const units = { ...createVehicles(), ...planesAndRockets, ...patrol, ...createSquads(rig) };
   // ---- Where they pass ----
   // Scenery lives in sceneria/: from the far hills, through the city and the field, down to the bunker.
   const horizon = createSkyline(noise),
@@ -598,364 +598,60 @@
   }
 
 
-  // Sound design, synthesized locally with four footsteps and one explosion from TinyWorlds (CC0).
-  // https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
-  // https://opengameart.org/content/explosion-0
-  function soundScene() {
-    const bank = [
-      "wind",
-      "flame",
-      "boot0",
-      "boot1",
-      "boot2",
-      "boot3",
-      "boom",
-      "crack",
-      "rush",
-      "engine0",
-      "engine1",
-      "engine2",
-      "engine3",
-      "engine4",
-      "rotor",
-      "prop",
-      "plane",
-      "jet",
-      "flyby",
-      "switch",
-      "generator",
-      "radio",
-      "lamp",
-    ];
-    const button = document.querySelector("#audioToggle"),
-      level = document.querySelector("#volume");
-    const hums = {
-      czolg: "engine0",
-      btr: "engine1",
-      ciezarowka: "engine2",
-      himars: "engine2",
-      bv: "engine3",
-      eagle: "engine4",
-      smiglowiec: "rotor",
-      mysliwiec: "jet",
-      a10: "jet",
-      samolot: "plane",
-      transportowy: "prop",
-      rakieta: "flyby",
-    };
-    const voices = new Set(),
-      clips = {};
-    const clamp = (n) => Math.max(-1, Math.min(1, n));
-    const rnd = (a, b) => a + (b - a) * Math.random();
-    let ac,
-      master,
-      bus,
-      loading,
-      ready = false,
-      wanted = false,
-      live = false;
-    let motor = null,
-      genset = null,
-      receiver = null,
-      pass,
-      prev = -1,
-      steps = [];
-    const gain = () => 0.68 * Math.pow(Number(level.value) / 100, 1.25);
-    function ui(err) {
-      const on = wanted && ready;
-      button.setAttribute("aria-pressed", String(on));
-      button.setAttribute("aria-busy", String(wanted && !ready));
-      const text = tekst(
-        err ? "audio_blad" : !wanted ? "audio_wlacz" : ready ? "audio_wycisz" : "audio_ladowanie",
-      );
-      button.title = text;
-      button.setAttribute("aria-label", text);
-      button.innerHTML =
-        '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/>' +
-        (on ? '<path d="M15 8q4 4 0 8m3-11q7 7 0 14"/>' : '<path d="m16 9 6 6m0-6-6 6"/>') +
-        "</svg>";
-    }
-    function create() {
-      ac = new AudioContext({ latencyHint: "interactive" });
-      master = ac.createGain();
-      master.gain.value = 0;
-      const limit = ac.createDynamicsCompressor();
-      limit.threshold.value = -16;
-      limit.knee.value = 9;
-      limit.ratio.value = 8;
-      limit.attack.value = 0.004;
-      limit.release.value = 0.24;
-      bus = ac.createGain();
-      bus.gain.value = 0.93;
-      bus.connect(limit);
-      limit.connect(master);
-      master.connect(ac.destination);
-    }
-    async function load() {
-      const entries = bank.slice();
-      async function decode() {
-        while (entries.length) {
-          const name = entries.shift();
-          const response = await fetch("audio/" + name + ".ogg");
-          if (!response.ok) throw new Error(name);
-          clips[name] = await ac.decodeAudioData(await response.arrayBuffer());
-        }
-      }
-      await Promise.all([decode(), decode(), decode()]);
-      ready = true;
-    }
-    function target(param, value, duration = 0.05) {
-      param.setTargetAtTime(value, ac.currentTime, duration);
-    }
-    function stop(v, duration = 0.03) {
-      if (!v || v.ending) return;
-      v.ending = true;
-      target(v.amp.gain, 0, duration);
-      v.node.stop(ac.currentTime + duration * 5 + 0.01);
-    }
-    function play(name, vol, pan = 0, rate = 1, cut = 10500, loop = false, delay = 0) {
-      if (!live || !clips[name]) return null;
-      const node = ac.createBufferSource(),
-        amp = ac.createGain(),
-        lr = ac.createStereoPanner(),
-        low = ac.createBiquadFilter();
-      node.buffer = clips[name];
-      node.playbackRate.value = rate;
-      node.loop = loop;
-      low.type = "lowpass";
-      low.frequency.value = cut;
-      low.Q.value = -0.4;
-      lr.pan.value = clamp(pan);
-      amp.gain.value = loop ? 0 : vol;
-      node.connect(low);
-      low.connect(lr);
-      lr.connect(amp);
-      amp.connect(bus);
-      const v = { node, amp, lr, low, name };
-      voices.add(v);
-      node.onended = () => {
-        voices.delete(v);
-        node.disconnect();
-        amp.disconnect();
-        low.disconnect();
-        lr.disconnect();
-      };
-      node.start(ac.currentTime + delay, loop ? Math.random() * node.buffer.duration : 0);
-      if (loop) target(amp.gain, vol, 0.17);
-      return v;
-    }
-    // A cannon fires faster than the ear can count: one crack repeated many times a second.
-    function volley({ name, vol, rate, cut, span, beat }, near, pan) {
-      const v = play(name, vol * near, pan, rate, cut, true);
-      if (!v) return;
-      const end = ac.currentTime + span;
-      v.node.loopEnd = beat;
-      v.amp.gain.cancelScheduledValues(0);
-      v.amp.gain.setTargetAtTime(vol * near, ac.currentTime, 0.02);
-      v.amp.gain.setTargetAtTime(0, end, 0.07);
-      v.node.stop(end + 0.5);
-      play("boom", vol * near * 0.5, pan, 0.8, 900, false, span);
-    }
-    function sync() {
-      const next = wanted && ready && !document.hidden && visible && !preference.matches;
-      if (next === live) return;
-      live = next;
-      prev = -1;
-      pass = undefined;
-      motor = genset = receiver = null;
-      for (const v of voices) stop(v, 0.012);
-      if (!live) {
-        if (master) target(master.gain, 0, 0.009);
-        return;
-      }
-      target(master.gain, gain(), 0.03);
-      play("wind", 0.094, -0.48, 0.96, 3200, true);
-      play("wind", 0.082, 0.55, 1.045, 3600, true);
-      play("flame", 0.042, -0.58, 0.85, 3800, true);
-      play("flame", 0.034, 0.61, 1.03, 3200, true);
-    }
-    async function setEnabled(on) {
-      wanted = on;
-      sceneMemory?.setItem("scene.sound", String(on));
-      ui();
-      if (!on) {
-        sync();
-        return;
-      }
-      try {
-        if (!ac) create();
-        const started = ac.resume();
-        if (!loading) loading = load();
-        await Promise.all([started, loading]);
-        ui();
-        sync();
-        if (live) play("switch", 0.28);
-      } catch (e) {
-        console.error("Audio", e);
-        loading = null;
-        wanted = false;
-        sceneMemory?.removeItem("scene.sound");
-        sync();
-        ui(true);
-      }
-    }
-    button.onclick = () => {
-      if (!wanted && +level.value === 0) {
-        level.value = "45";
-        sceneMemory?.setItem("scene.volume", level.value);
-      }
-      setEnabled(!wanted);
-    };
-    level.oninput = () => {
-      sceneMemory?.setItem("scene.volume", level.value);
-      if (+level.value > 0 && !wanted) setEnabled(true);
-      else if (+level.value === 0) setEnabled(false);
-      if (live) target(master.gain, gain(), 0.025);
-    };
-    window.addEventListener("keydown", (e) => {
-      if (
-        !document.getElementById("mixer").hidden &&
-        !e.altKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.repeat &&
-        e.key.toLowerCase() === "m"
-      )
-        button.click();
-    });
-    document.addEventListener("click", (e) => {
-      const ctrl = e.target.closest("button,a,summary");
-      if (live && ctrl && ctrl !== button) play("switch", 0.18, 0, rnd(0.85, 1.15));
-    });
-    function engine(pan, proximity, { speed = 0 }) {
-      const name = hums[current.id];
-      if (!name) return;
-      const fly = current.flies;
-      const level = (fly ? 0.39 : 0.35) * proximity;
-      if (!motor) motor = play(name, 0, pan, 1, 6800, true);
-      if (!motor) return;
-      target(motor.amp.gain, level, 0.1);
-      target(motor.lr.pan, pan, 0.063);
-      // Ground vehicles idle low and rev up with speed.
-      const revs = fly ? 1 : 0.8 + 0.2 * Math.min(1.35, speed / 75);
-      target(
-        motor.node.playbackRate,
-        revs - (fly ? 0.12 : 0.066) * Math.tanh(pan * 3) + 0.011 * Math.sin(elapsed * 3),
-        0.09,
-      );
-      target(motor.low.frequency, 700 + proximity * (fly ? 7200 : 4700), 0.11);
-    }
-    const side = (x) => clamp(((2 * x) / w - 1) * 0.92);
-    // Life below the road: a generator that chokes with every power cut, a radio and lamps coming back.
-    function bunkerNoise({ generator, run, radio, clicks, cut }) {
-      if (!live) return;
-      if (generator !== undefined) {
-        genset ??= play("generator", 0, side(generator), 1, 1500, true);
-        if (genset) {
-          target(genset.amp.gain, 0.085 * run, 0.07);
-          target(genset.node.playbackRate, 0.4 + 0.6 * run, 0.09);
-          target(genset.lr.pan, side(generator), 0.06);
-        }
-      }
-      if (radio !== undefined) {
-        receiver ??= play("radio", 0, side(radio), 1, 5200, true);
-        if (receiver) {
-          target(receiver.amp.gain, 0.04, 0.2);
-          target(receiver.lr.pan, side(radio), 0.06);
-        }
-      }
-      if (cut) play("lamp", 0.2, 0, 0.5, 1900);
-      for (const { x, tube } of clicks) play("lamp", tube ? 0.075 : 0.06, side(x), (tube ? 1.25 : 0.95) * rnd(0.93, 1.07));
-    }
-    function frame(pose, age, view) {
-      if (!live) return;
-      const fresh = pass !== passStart;
-      if (fresh) {
-        pass = passStart;
-        steps = [];
-        stop(motor, 0.047);
-        motor = null;
-      }
-      const closeness = (x, reach, far) => Math.max(0, Math.min(1, (x + far) / reach, (w - x + far) / reach));
-      const pan = side(pose.x);
-      const near = pose.out ? 0 : closeness(pose.x, w * 0.21 + 100, 100) * (1 - 0.38 * pan * pan);
-      engine(pan, near, pose);
-      (current.feet?.(age, view) ?? []).forEach(({ x, beat, vol }, i) => {
-        const step = Math.floor(beat),
-          distance = closeness(x, 100, 24);
-        if (step > steps[i] && distance > 0)
-          play("boot" + ((step + i) % 4), vol * distance, side(x), rnd(0.84, 1.08), 5500);
-        steps[i] = step;
-      });
-      const crossed = (at) => prev >= 0 && prev < at && elapsed >= at && elapsed - prev < 0.15;
-      for (let j = 0; j < 6; j++) {
-        const d = j % 3,
-          at = salvoStart + blastOffsets[j];
-        const pos = (plans[cycle][j] - 0.5) * 1.78;
-        if (crossed(at)) play("rush", [0.032, 0.059, 0.11][d], pos, rnd(0.88, 1.12), [1700, 2900, 6800][d]);
-        if (crossed(at + fallTime(d))) {
-          play(
-            "boom",
-            [0.22, 0.39, 0.63][d],
-            pos,
-            rnd(0.89, 1.07),
-            [510, 1500, 7900][d],
-            false,
-            [0.29, 0.135, 0.022][d],
-          );
-        }
-      }
-      if (!fresh)
-        for (const cue of current.cues ?? []) {
-          if (!crossed(passStart + cue.at)) continue;
-          if (cue.span) volley(cue, near, pan);
-          else play(cue.name, cue.vol * near, pan, cue.rate * rnd(0.94, 1.06), cue.cut);
-        }
-      for (const s of skyPass.shots) {
-        if (crossed(skyPass.start + s.delay)) {
-          const far = s.depth === "far",
-            v = play("rush", far ? 0.05 : 0.102, -s.direction * 0.81, rnd(0.79, 1.2), far ? 1200 : 4700);
-          if (v) v.lr.pan.linearRampToValueAtTime(s.direction * 0.81, ac.currentTime + 0.32);
-        }
-      }
-      prev = elapsed;
-    }
-    function audioAvailability() {
-      document.getElementById("mixer").hidden = preference.matches || location.protocol === "file:";
-    }
-    preference.addEventListener("change", audioAvailability);
-    audioAvailability();
-    level.value = sceneMemory?.getItem("scene.volume") ?? level.value;
-    // On until somebody mutes it.
-    if (sceneMemory && !preference.matches && sceneMemory.getItem("scene.sound") !== "false") setEnabled(true);
-    else ui();
-    // Muting one tab mutes the others. Storage events only reach the tabs that did not write.
-    if (sceneMemory)
-      window.addEventListener("storage", ({ key, newValue }) => {
-        if (key === "scene.volume" && newValue !== null) {
-          level.value = newValue;
-          if (live) target(master.gain, gain(), 0.025);
-        }
-        if (key === "scene.sound" && newValue !== null && wanted !== (newValue === "true") && !preference.matches)
-          setEnabled(newValue === "true");
-      });
-    const hit = (name, vol, x = w / 2, rate = 1, cut = 9000, delay = 0) =>
-      play(name, vol, ((2 * x) / w - 1) * 0.9, rate * rnd(0.93, 1.08), cut, false, delay);
-    return { frame, sync, hit, bunker: bunkerNoise };
-  }
-  const sounds = soundScene();
+  const sounds = soundScene({
+    preference,
+    blastOffsets,
+    fallTime,
+    plans,
+    get current() {
+      return current;
+    },
+    get elapsed() {
+      return elapsed;
+    },
+    get w() {
+      return w;
+    },
+    get visible() {
+      return visible;
+    },
+    get passStart() {
+      return passStart;
+    },
+    get salvoStart() {
+      return salvoStart;
+    },
+    get cycle() {
+      return cycle;
+    },
+    get skyPass() {
+      return skyPass;
+    },
+    // Whether the mouse is over the bunker, so that the ear can follow it down there.
+    get inBunker() {
+      return pointer.inside && pointer.y > bunker.roof() + place("near")[1];
+    },
+    // The room under the mouse, or null above the ground.
+    get room() {
+      return this.inBunker ? bunker.roomAt(pointer.x - place("near")[0]) : null;
+    },
+    // Flares under parachutes: where they hang and how brightly they burn.
+    get torches() {
+      return flares.filter((flare) => flare.lit);
+    },
+  });
 
   // ---- Camera, light and time of day ----
   const clamp01 = (n) => Math.max(0, Math.min(1, n));
   const smooth = (n) => clamp01(n) ** 2 * (3 - 2 * clamp01(n));
   const mix = (a, b, f) => a + (b - a) * f;
-  // The bunker and the road above it stand still. The further away a layer is, the more it follows the mouse.
-  // Sideways, up and down, and how far it rises when the opening starts.
+  // The land stands still, only the clouds follow the mouse a little.
+  // Sideways, up and down, and how far a layer rises when the opening starts.
   const planes = {
-    sky: [0.5, 0, 0.05],
-    clouds: [0.42, 0.2, 0.16],
-    hills: [0.32, 0.2, 0.26],
-    back: [0.2, 0.15, 0.45],
+    sky: [0, 0, 0.05],
+    clouds: [0.3, 0.1, 0.16],
+    hills: [0, 0, 0.26],
+    back: [0, 0, 0.45],
     front: [0, 0, 0.8],
     near: [0, 0, 0.8],
   };
@@ -1309,7 +1005,8 @@
     flares.push({ x: transportX() - direction * 20, y: y + 3, drift: direction * speed, born: elapsed });
     sounds.hit("rush", 0.05, transportX(), 0.7, 3000);
   }
-  const FREE_FALL = 0.9;
+  const FREE_FALL = 0.9,
+    BURN = 17;
   function drawFlares() {
     for (const flare of flares) {
       const age = elapsed - flare.born,
@@ -1317,21 +1014,24 @@
       // The load keeps the plane's speed for a moment, falls freely and slows down under the parachute.
       const falling = Math.min(age, FREE_FALL);
       const x =
-        flare.x + (flare.drift * (1 - Math.exp(-age * 1.7))) / 1.7 + Math.sin(burn * 0.9) * 8 + burn * 1.6;
-      const y = flare.y + 19 * falling * falling + 8.5 * burn + 6.4 * (1 - Math.exp(-burn * 4));
+        flare.x + (flare.drift * (1 - Math.exp(-age * 1.7))) / 1.7 + Math.sin(burn * 0.7) * 8 + burn * 1.6;
+      const y = flare.y + 19 * falling * falling + 6.6 * burn + 6.4 * (1 - Math.exp(-burn * 4));
       if (!burn) {
         box(x - 1, y - 1, 3, 3, "#c9a98a");
         for (let j = 1; j < 5 * falling; j++) box(x - flare.drift * 0.012 * j, y - 2 - j * 2, 1, 1, "#8d7f86");
         continue;
       }
-      const power =
-        Math.min(1, burn * 3) * smooth((9 - burn) / 2) * (0.86 + 0.14 * Math.sin(burn * 31) * Math.sin(burn * 17));
+      // The charge burns down slowly: white, amber, a red ember. The parachute dissolves last.
+      const left = smooth((BURN - burn) / 9),
+        power = Math.min(1, burn * 3) * left ** 1.2 * (0.86 + 0.14 * Math.sin(burn * 31) * Math.sin(burn * 17));
+      if (!flare.lit) sounds.hit("flare", 0.13, x, 0.8, 5200);
+      Object.assign(flare, { lit: true, at: x, power });
       const open = smooth(burn * 2.6);
       for (let j = 0; j < 9; j++) {
-        ctx.globalAlpha = 0.24 * power * (1 - j / 9);
-        fireball(x - j * 1.6 + Math.sin(burn * 2 + j) * 2, y - 6 - j * 5, 1.5 + j * 0.6, "#e8dccd");
+        ctx.globalAlpha = 0.24 * Math.min(1, burn * 3) * left ** 0.6 * (1 - j / 9);
+        fireball(x - j * 1.6 + Math.sin(burn * 2 + j) * 2, y - 6 - j * 5, 1.5 + j * (0.6 + 0.4 * (1 - left)), "#e8dccd");
       }
-      ctx.globalAlpha = Math.max(open * clamp01((9 - burn) / 2), 0.2 * power);
+      ctx.globalAlpha = Math.max(open * smooth((BURN + 0.4 - burn) / 5), 0.2 * power);
       // Parachute, lines and the burning charge.
       const wide = 2 + 4 * open;
       poly(
@@ -1345,11 +1045,11 @@
       );
       for (const side of [1 - wide, wide - 1])
         for (let j = 0; j < 9; j += 2) box(x + side * (1 - j / 9), y - 11 + j, 1, 1, "#c9b7a8");
-      ctx.globalAlpha = Math.min(1, power);
-      fireball(x, y, 2.4, "#fffbe6");
+      ctx.globalAlpha = Math.min(1, 0.3 * left + power);
+      fireball(x, y, 1 + 1.5 * Math.min(1, power * 1.4), power > 0.5 ? "#fffbe6" : power > 0.18 ? "#ffcf86" : "#e06a42");
       ctx.globalAlpha = 1;
       // Against daylight a flare hardly lights anything.
-      light(x, y, 215, WHITE, 1.25 * power * mix(0.2, 1, night));
+      light(x, y, 90 + 90 * power, WHITE, 0.82 * power * mix(0.2, 1, night));
     }
   }
   function headlights({ x, y }, plane) {
@@ -1407,7 +1107,7 @@
     }
     sparks = sparks.filter((spark) => spark.age < spark.life);
     shocks = shocks.filter((ring) => elapsed - ring.born < 0.95);
-    flares = flares.filter((flare) => elapsed - flare.born < 10);
+    flares = flares.filter((flare) => elapsed - flare.born < FREE_FALL + BURN + 0.5);
 
     for (let i = 0; i < 6; i++) {
       const depth = i % 3;
@@ -1421,7 +1121,7 @@
     for (const { at, x, y, size } of current.events?.(environment()) ?? []) {
       if (!crossed(passStart + at)) continue;
       const [dx, dy] = current.flies ? place("front") : [0, 0];
-      shells.push({ x: x - dx, y: y - dy, air: false, called: true, size, born: elapsed, fall: 0, seed: elapsed * 997 + x });
+      shells.push({ x: x - dx, y: y - dy, air: false, called: true, by: current.id, size, born: elapsed, fall: 0, seed: elapsed * 997 + x });
     }
     for (const shell of shells) {
       if (!crossed(shell.born + shell.fall)) continue;
@@ -1432,7 +1132,7 @@
       shock(shell.x, shell.y - 5, (shell.air ? 7 : 9) * force, "front");
       const [dx, dy] = place("front");
       scatter(shell.x + dx, shell.y + dy - 4, 26, 190, "#ff9d4a", shell.air ? Math.PI * 2 : 2.7);
-      sounds.hit("boom", (shell.air ? 0.4 : 0.62) * force, shell.x, shell.air ? 1.35 : 2 - force);
+      sounds.hit("boom", (shell.air ? 0.4 : 0.62) * force, shell.x, shell.air ? 1.35 : 2 - force, 9000, shell.by);
     }
     shells = shells.filter((shell) => elapsed - shell.born < 3.8);
 
@@ -1595,6 +1295,22 @@
   // Painted once on its own canvas, then used twice: as artwork and as a mask for the lights behind.
   const unitCanvas = document.createElement("canvas"),
     unitCtx = unitCanvas.getContext("2d");
+  let wake = null;
+  function drawWake() {
+    if (!wake) return;
+    const { flares, born, env } = wake,
+      age = elapsed - born;
+    if (age > flares.end) {
+      wake = null;
+      return;
+    }
+    env.night = night;
+    onPlane("sky", () => {
+      for (const side of [-1, 1]) flares.smoke(ctx, age, env, side);
+    });
+    onGlow(() => onPlane("sky", () => flares.glow(ctx, age, env)));
+    for (const { x, y, radius, power } of flares.lights(age, env)) light(x, y, radius, LAMP, power, "sky");
+  }
   function drawUnit() {
     const age = elapsed - passStart,
       view = environment(),
@@ -1644,6 +1360,8 @@
 
   function draw() {
     if (elapsed - passStart >= current.duration + 0.35) {
+      // Flares outlive the pass of the plane that dropped them.
+      if (current.flares) wake = { flares: current.flares, born: passStart, env: { ...environment() } };
       passStart = elapsed;
       nextUnit();
       // Whoever sets off after sunset behaves like it until the end of the pass.
@@ -1693,6 +1411,7 @@
       light(x, y - 4, 82, FIRE, flicker * mix(0.42, 1.15, night), "front");
     }
 
+    drawWake();
     drawUnit();
     drawBunker();
     skyTracers("near");

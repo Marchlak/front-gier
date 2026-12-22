@@ -4,7 +4,10 @@ function createPatrol() {
   const { INK, RAMPS, rgb, clamp, mix, hash, blotch, blit, loop } = pixelArt;
   const { smooth, course, blob } = motionArt;
   const { rect, layers, bone } = partArt;
-  const TINTS = { k: "#10111c", a: "#23212a", b: "#38343a", c: "#544c4b", d: "#8e8067", s: "#be805d", t: "#f7b578", r: "#885337", n: "#5f392c", v: "#696450", w: "#979477", x: "#cec69f", y: "#f6e8be", z: "#fff7dd", m: "#383f38", o: "#616746", u: "#9c9964", j: "#585760", g: "#81899b", q: "#573f30", l: "#976741", f: "#c18c51", h: "#e4b872" };
+  const TINTS = {
+    // Urban camouflage, a red beret, dark skin and gas mask lenses.
+    W: "#ece6e2", V: "#b9b2b6", U: "#7c7682", T: "#55515f", R: "#a32a38", S: "#d04a4e", Q: "#6b1d2c", B: "#8a4f35", L: "#b87148", N: "#5a3227", G: "#2c7a4a", E: "#7be8a4",
+    k: "#10111c", a: "#23212a", b: "#38343a", c: "#544c4b", d: "#8e8067", s: "#be805d", t: "#f7b578", r: "#885337", n: "#5f392c", v: "#696450", w: "#979477", x: "#cec69f", y: "#f6e8be", z: "#fff7dd", m: "#383f38", o: "#616746", u: "#9c9964", j: "#585760", g: "#81899b", q: "#573f30", l: "#976741", f: "#c18c51", h: "#e4b872" };
   const FACES = [
     [
       "......kkkkkkkk......",
@@ -91,7 +94,7 @@ function createPatrol() {
     return n > 0.6 ? ramps[1] : n < 0.35 ? ramps[2] : ramps[0];
   };
   const crease = (u, v, seed) => (hash(Math.floor(u / 2.2), Math.floor(v * 1.4 + 9), seed) > 0.72 ? 0.8 : 0);
-  function leg(ramps, seed, far, pad) {
+  function leg(ramps, seed, far, pad, boots = LEATHER) {
     const cloth = camo(ramps, seed),
       dark = far ? 1.35 : 0;
     return {
@@ -111,12 +114,12 @@ function createPatrol() {
         bulge: (f) => 0.9 * Math.sin(Math.min(1, f * 1.5) * Math.PI),
         paint: (u, v, f) => {
           if (u < 3.6 && v < 0.75) return [pad, u < -2.6 || u > 2.8 ? 1.2 : v < 0 ? -0.8 : 0];
-          if (f > 0.86) return [LEATHER, every(u, 2) ? 1.2 : 0.4];
+          if (f > 0.86) return [boots, every(u, 2) ? 1.2 : 0.4];
           return [cloth(u + 20, v), crease(u, v, seed + 2) + (f > 0.7 ? 0.6 : 0)];
         },
       }),
       boot: layers([
-        { at: [[-3.4, -4.5], [2.6, -4.5], [3.4, -1.4], [7.6, 0], [9, 2], [9, 4], [-4, 4], [-4, 0]], ramp: LEATHER, tone: far ? 3.4 : 2.1, detail: (u, v) => (v > 2.6 ? "#15151f" : u > 0.4 && u < 3.4 && v < 0 && every(v, 1.6, 0.8) ? 1.6 : v > 1.6 ? 1.2 : 0) },
+        { at: [[-3.4, -4.5], [2.6, -4.5], [3.4, -1.4], [7.6, 0], [9, 2], [9, 4], [-4, 4], [-4, 0]], ramp: boots, tone: far ? 3.4 : 2.1, detail: (u, v) => (v > 2.6 ? "#15151f" : u > 0.4 && u < 3.4 && v < 0 && every(v, 1.6, 0.8) ? 1.6 : v > 1.6 ? 1.2 : 0) },
       ]),
     };
   }
@@ -624,7 +627,8 @@ function createPatrol() {
   // ---- What each of them does during a pass ----
   const DURATION = 11,
     SNIPE = [5.1, 6.5],
-    THUMP = [4.55, 5.15];
+    THUMP = [4.3, 4.95],
+    FLIGHT = 1.25;
   const plans = {
     knight: { run: course((t) => 1.3 - 0.6 * smooth(3.3, 4.3, t) + 0.45 * smooth(5.6, 6.8, t), DURATION), from: -30, to: 330 },
     birdeye: { run: course((t) => 1 - smooth(3, 3.8, t) + 1.12 * smooth(7.1, 7.9, t), DURATION), from: -128, to: 130, target: KNEEL, hold: (t) => smooth(3.15, 3.85, t) * (1 - smooth(7, 7.7, t)) },
@@ -679,6 +683,13 @@ function createPatrol() {
     }
     ctx.restore();
   }
+  // Big Pipe's grenades come down in the field ahead, well clear of Knight.
+  const blasts = ({ w, ground }) =>
+    THUMP.map((s, i) => {
+      const at = s + FLIGHT,
+        { run, from, to } = plans.knight;
+      return { at, x: Math.max(w * 0.91, run(at, from, w + to).x + 72) + i * 30, y: ground - 16, size: 15 };
+    });
   function shotsOf(id) {
     return id === "birdeye" ? SNIPE : id === "bigpipe" ? THUMP : [];
   }
@@ -695,7 +706,15 @@ function createPatrol() {
         const { x, man } = stateOf(id, t, env);
         return { x, beat: (x / man.stride + man.start) * 2, vol: [0.215, 0.31, 0.25][i] };
       }),
-    cues: [...SNIPE.map((at) => ({ at, name: "crack", vol: 0.5, rate: 0.72, cut: 7400 })), ...THUMP.map((at) => ({ at, name: "boom", vol: 0.2, rate: 2.3, cut: 2600 }))],
+    // Who says something, and when. The words are picked in dzwiek.js.
+    talk: [
+      { at: 1.1, who: "knight" },
+      { at: 2.9, who: "bigpipe" },
+      { at: THUMP[1] + FLIGHT + 0.7, who: "bigpipe", topic: "wybuch", extra: true },
+      { at: 8.3, who: "birdeye" },
+    ],
+    events: blasts,
+    cues: [...SNIPE.map((at) => ({ at, name: "sniper", vol: 0.5, rate: 1, cut: 9000 })), ...THUMP.map((at) => ({ at, name: "thump", vol: 0.35, rate: 1, cut: 2600 }))],
     draw(ctx, t, env) {
       for (const id of ORDER) {
         const state = stateOf(id, t, env),
@@ -720,17 +739,17 @@ function createPatrol() {
         }
       }
       // Grenades leave in an arc; brass jumps out of the rifle.
-      THUMP.forEach((s) => {
-        const age = t - s;
-        if (age < 0 || age > 2) return;
-        const from = stateOf("bigpipe", s, env).x + 26,
-          y0 = env.ground - 62;
+      blasts(env).forEach(({ at, x, y }, i) => {
+        const age = t - THUMP[i];
+        if (age < 0 || t > at) return;
+        const from = stateOf("bigpipe", THUMP[i], env).x + 26,
+          top = env.ground - 62;
         for (let k = 0; k < 7; k++) {
-          const a = age - k * 0.018;
-          if (a < 0) continue;
+          const f = (age - k * 0.018) / FLIGHT;
+          if (f < 0) continue;
           ctx.globalAlpha = k ? 0.35 * (1 - k / 7) : 1;
           ctx.fillStyle = k ? "#f3d9cd" : "#2f3431";
-          ctx.fillRect(Math.round(from + 380 * a), Math.round(y0 - 215 * a + 130 * a * a), k ? 2 : 3, k ? 1 : 2);
+          ctx.fillRect(Math.round(mix(from, x, f)), Math.round(mix(top, y, f) - 4 * 78 * f * (1 - f)), k ? 2 : 3, k ? 1 : 2);
         }
         ctx.globalAlpha = 1;
       });
@@ -791,6 +810,7 @@ function createPatrol() {
   const during = ([a, b], t, soft = 0.28) => smooth(a, a + soft, t) * (1 - smooth(b - soft, b, t));
   // After sunset he lights nothing: the torch goes out and the goggles come down.
   const sneaking = (env) => (env.dark ?? env.night) > 0.5;
+  const smoking = (env) => !sneaking(env);
   function captainState(t, env) {
     const at = march(t, -34, env.w + 40),
       effort = clamp(at.speed / 105, 0, 1.15),
@@ -827,10 +847,16 @@ function createPatrol() {
       return [{ x, beat: (x / captain.stride + captain.start) * 2, vol: 0.31 }];
     },
     cues: [
-      { at: DARK, name: "switch", vol: 0.3, rate: 0.8, cut: 6000 },
-      { at: RADIO[0] + 0.2, name: "switch", vol: 0.34, rate: 1.7, cut: 5200 },
-      { at: RADIO[1] - 0.2, name: "switch", vol: 0.34, rate: 1.4, cut: 5200 },
-      { at: CIGAR[0] + 0.4, name: "switch", vol: 0.22, rate: 2.2, cut: 9000 },
+      // He never says a word. By day a lighter and a cigar, at night the torch goes off and the goggles come down.
+      { at: 3.05, name: "gear", vol: 0.3, rate: 1, cut: 9000 },
+      { at: DARK, name: "torch", vol: 0.5, rate: 0.9, cut: 9000, when: sneaking },
+      { at: GOGGLES, name: "goggles", vol: 0.42, rate: 1, cut: 14000, when: sneaking },
+      { at: RADIO[0] + 0.15, name: "squelch", vol: 0.4, rate: 1, cut: 7000 },
+      { at: RADIO[1] - 0.3, name: "squelch", vol: 0.34, rate: 1.12, cut: 7000 },
+      { at: POINT[0] - 0.05, name: "gear", vol: 0.36, rate: 1.08, cut: 9000 },
+      { at: CIGAR[0] + 0.02, name: "lighter", vol: 0.5, rate: 1, cut: 12000, when: smoking },
+      { at: CIGAR[1] + 0.3, name: "exhale", vol: 0.34, rate: 1, cut: 9000, when: smoking },
+      { at: 9.05, name: "gear", vol: 0.34, rate: 0.94, cut: 9000 },
     ],
     draw(ctx, t, env) {
       const state = captainState(t, env),
@@ -1076,7 +1102,18 @@ function createPatrol() {
       const { x } = scavState(t, env);
       return [{ x, beat: (x / scav.stride + scav.start) * 2, vol: 0.25 }];
     },
-    cues: [{ at: LAND, name: "boom", vol: 0.26, rate: 1.9, cut: 1500 }, { at: OPEN, name: "switch", vol: 0.4, rate: 0.6, cut: 3000 }, { at: PROUD, name: "switch", vol: 0.3, rate: 1.8, cut: 9000 }],
+    cues: [
+      { at: LAND, name: "boom", own: "landing", vol: 0.26, rate: 1.9, cut: 1500 },
+      { at: OPEN, name: "lid", vol: 0.42, rate: 1, cut: 9000 },
+      { at: OPEN + 0.3, name: "rummage", vol: 0.42, rate: 1, cut: 9000 },
+      { at: PROUD, name: "find", vol: 0.36, rate: 1, cut: 9000 },
+    ],
+    talk: [
+      { at: 5.2, who: "scav", topic: "przyjscie" },
+      { at: REACH + 0.3, who: "scav", topic: "szuka" },
+      { at: PROUD + 0.25, who: "scav", topic: "skarb" },
+      { at: FLEE + 1, who: "scav", topic: "ucieka", extra: true },
+    ],
     pose: (t, env) => ({ ...crateSpot(t, env), speed: 0 }),
     draw(ctx, t, env) {
       const box = crateSpot(Math.min(t, BOOM), env);
@@ -1224,6 +1261,6 @@ function createPatrol() {
     },
   };
   // The crew of the bunker is dressed on the same skeleton.
-  const rig = { person, head, leg, torso, bone, glove, pouch, crease, CHAR, LEATHER, SKIN, SLATE, OD, KHAKI, weapons };
+  const rig = { running, blend, headOf, camo, every, grip, near, webbing, bag, KNEEL, STAND, READY, person, head, leg, torso, bone, glove, pouch, crease, CHAR, LEATHER, SKIN, SLATE, OD, KHAKI, weapons };
   return { goonsi: patrol, price, zrzut, rig };
 }

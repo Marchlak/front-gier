@@ -620,6 +620,7 @@ function createBunker({ brush, noise, rig }) {
       generator: S.rooms.gen?.cx,
       run: engine(t),
       radio: S.rooms.radio?.cx,
+      rooms: Object.fromEntries(Object.entries(S.rooms).map(([id, room]) => [id, room.cx])),
       clicks,
       cut: t > grid.at && t - dt <= grid.at,
     };
@@ -987,5 +988,6 @@ function createBunker({ brush, noise, rig }) {
     const led = S.lamps.find((l) => l.id === "led0").now;
     return [{ x: S.ladder + 8, y: S.ground, radius: 40, tint: [0.62, 0.72, 1], power: 0.15 + 0.75 * night * led }];
   };
-  return { paint, step, jolt, live, shade, emit, outside, roof: () => S.ceil };
+  const roomAt = (x) => Object.keys(S.rooms).find((id) => x >= S.rooms[id].x && x < S.rooms[id].x + S.rooms[id].wide) ?? null;
+  return { paint, step, jolt, live, shade, emit, outside, roomAt, roof: () => S.ceil };
 }

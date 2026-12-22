@@ -353,7 +353,7 @@ function createVehicles() {
       id: "czolg",
       name: "Czołg",
       duration: 11.5,
-      cues: [{ at: FIRE, name: "boom", vol: 0.6, rate: 1.3, cut: 8000 }, { at: FIRE, name: "crack", vol: 0.4, rate: 0.6, cut: 7000 }],
+      cues: [{ at: FIRE, name: "cannon", vol: 0.6, rate: 1, cut: 9000 }],
       lamp: [116, -49],
       pose(t, { w, ground }) {
         const { x, speed, push } = drive(t, -165, w + 135);
@@ -506,7 +506,7 @@ function createVehicles() {
       id: "btr",
       name: "BTR",
       duration: 8.5,
-      cues: SHOTS.map((at) => ({ at, name: "crack", vol: 0.43, rate: 0.9, cut: 7400 })),
+      cues: SHOTS.map((at) => ({ at, name: "autocannon", vol: 0.45, rate: 1, cut: 8000 })),
       lamp: [105, -53],
       pose(t, { w, ground }) {
         const { x, speed, push } = drive(t, -135, w + 135);
@@ -1041,7 +1041,14 @@ function createVehicles() {
       id: "himars",
       name: "HIMARS",
       duration: 14.5,
-      cues: SHOTS.flatMap((at) => [{ at, name: "boom", vol: 0.5, rate: 1.5, cut: 6000 }, { at: at + 0.05, name: "rush", vol: 0.4, rate: 0.5, cut: 7000 }]),
+      // The pod goes up, locks, fires three times and comes down again.
+      cues: [
+        { at: 4.35, name: "hydraulics", vol: 0.42, rate: 1, cut: 9000 },
+        { at: 5.72, name: "latch", vol: 0.4, rate: 1, cut: 9000 },
+        ...SHOTS.map((at) => ({ at, name: "launcher", vol: 0.5, rate: 1, cut: 9000 })),
+        { at: 8.55, name: "hydraulics", vol: 0.36, rate: 0.9, cut: 9000 },
+        { at: 9.85, name: "latch", vol: 0.4, rate: 0.86, cut: 9000 },
+      ],
       lamp: [91, -28],
       pose(t, { w, ground }) {
         const { x, speed, push } = drive(t, -120, w + 120);

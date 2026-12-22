@@ -646,51 +646,62 @@ function createAircraft() {
       view: 0.16,
     };
   }
-  // Decoy flares, thrown out in pairs and left behind.
+  // Decoy flares, thrown out in pairs and left behind. Each one burns bright, sinks ever slower,
+  // cools down to an ember and leaves smoke that takes its time to thin out.
   function salvo(count, start, step, pose, back, speedIn) {
+    const SMOKE = 3.6;
     const list = Array.from({ length: count }, (_, i) => ({
       born: start + Math.floor(i / 2) * step,
       side: i % 2 ? 1 : -1,
       vx: 4 + 44 * hash(i, 1, 6),
       vy: -14 + 40 * hash(i, 2, 6),
-      life: 2.1 + 0.8 * hash(i, 3, 6),
+      life: 5.4 + 2.2 * hash(i, 3, 6),
+      sink: 15 + 9 * hash(i, 4, 6),
     }));
+    const heat = (flare, age) => smooth(0, 0.12, age) * (1 - smooth(0.34, 1, age / flare.life)) ** 1.3;
     const spot = (flare, age, env) => {
       const from = pose(flare.born, env),
         drag = (1 - Math.exp(-age * 1.5)) / 1.5;
       return {
-        x: from.x - back + (speedIn(env) - flare.vx * 2.2) * drag,
-        y: from.y + 6 + (flare.side > 0 ? 34 : -26) * drag * 1.2 + flare.vy * drag + 15 * age * age,
+        x: from.x - back + (speedIn(env) - flare.vx * 2.2) * drag + 2.6 * age + 1.5 * Math.sin(age * 1.7 + flare.vx),
+        y: from.y + 6 + (flare.side > 0 ? 34 : -26) * drag * 1.2 + flare.vy * drag + flare.sink * (age - (1 - Math.exp(-age * 0.9)) / 0.9),
       };
     };
+    const burning = (t, env) =>
+      list
+        .map((flare, i) => ({ flare, i, age: t - flare.born }))
+        .filter(({ flare, age }) => age >= 0 && age < flare.life)
+        .map(({ flare, i, age }) => {
+          const power = heat(flare, age);
+          return { i, ...spot(flare, age, env), left: 1 - age / flare.life, power: power * (0.84 + 0.16 * hash(Math.floor(t * 24), i)) };
+        });
     return {
+      end: Math.max(...list.map(({ born, life }) => born + life)) + SMOKE,
       smoke(ctx, t, env, side) {
         list.forEach((flare, i) => {
           const age = t - flare.born;
-          if (flare.side !== side || age < 0 || age > flare.life + 1.4) return;
+          if (flare.side !== side || age < 0 || age > flare.life + SMOKE) return;
           trail(ctx, age, {
-            life: 1.4, every: 0.035, alpha: 0.42, size: [0.8, 3.6], tones: ["#fff0d2", "#e9cfc0", "#b89ea4"], rise: -1, spread: 5, seed: i, until: flare.life,
-            at: (born) => spot(flare, born, env),
+            life: SMOKE, every: 0.055, alpha: 0.4, size: [0.8, 5.4], tones: ["#fff0d2", "#e9cfc0", "#c9b0ae", "#a18c98"], rise: 1.5, wind: 2.2, spread: 9, seed: i, until: flare.life,
+            at: (born) => ({ ...spot(flare, born, env), power: 0.25 + 0.75 * heat(flare, born) }),
           });
         });
       },
-      burning: (t, env) =>
-        list
-          .map((flare) => ({ flare, age: t - flare.born }))
-          .filter(({ flare, age }) => age >= 0 && age < flare.life)
-          .map(({ flare, age }) => ({ ...spot(flare, age, env), power: Math.min(1, (flare.life - age) * 2) * (0.8 + 0.2 * hash(Math.floor(t * 30), Math.round(flare.vx))) })),
       glow(ctx, t, env) {
-        for (const { x, y, power } of this.burning(t, env)) {
-          ctx.fillStyle = "#ffc56a";
-          blob(ctx, x, y, 1 + 1.6 * power);
-          ctx.fillStyle = "#fffbe6";
+        for (const { x, y, left, power } of burning(t, env)) {
+          ctx.globalAlpha = Math.min(1, left * 5) * (0.4 + 0.6 * power);
+          ctx.fillStyle = power > 0.55 ? "#ffc56a" : power > 0.2 ? "#ff9a48" : "#d9573a";
+          blob(ctx, x, y, 0.6 + 2 * power);
+          if (power < 0.12) continue;
+          ctx.fillStyle = power > 0.4 ? "#fffbe6" : "#ffd38a";
           blob(ctx, x, y, 1.2 * power);
         }
+        ctx.globalAlpha = 1;
       },
+      // Every pair pops and hisses on its own.
+      cues: Array.from({ length: count / 2 }, (_, i) => ({ at: start + i * step, name: "flare", vol: 0.2, rate: 0.9 + 0.22 * hash(i, 5, 6), cut: 11000 })),
       // Neighbouring flares share a light.
-      lights(t, env) {
-        return this.burning(t, env).filter((_, i) => i % 3 === 0).map(({ x, y, power }) => ({ x, y, radius: 105, power: mix(0.2, 0.42, env.night) * power }));
-      },
+      lights: (t, env) => burning(t, env).filter(({ i }) => i % 3 === 0).map(({ x, y, power }) => ({ x, y, radius: 60 + 45 * power, power: mix(0.2, 0.42, env.night) * power })),
     };
   }
   const decoys = salvo(14, SALVO, 0.17, transportPose, 52, ({ w }) => (w + 250) / HERKULES);
@@ -713,8 +724,9 @@ function createAircraft() {
       at(ctx, pose, () => paintBody.transportowy(ctx, t, pose));
       decoys.smoke(ctx, t, env, 1);
     },
+    flares: decoys,
     lights: (t, env) => decoys.lights(t, env),
-    cues: [0, 0.34, 0.68, 1.02].map((s) => ({ at: SALVO + s, name: "rush", vol: 0.06, rate: 0.8, cut: 4200 })),
+    cues: decoys.cues,
     glow(ctx, t, env) {
       decoys.glow(ctx, t, env);
       const pose = transportPose(t, env),
@@ -809,8 +821,9 @@ function createAircraft() {
     duration: WARTHOG,
     pose: warthogPose,
     // The gun is heard as one long note. The fuel on the ground goes up a moment later.
-    cues: [{ at: GUN[0] + 0.12, name: "crack", vol: 0.5, rate: 1, cut: 2600, span: GUN[1] - GUN[0], beat: 1 / 62 }, ...[0, 0.4, 0.8].map((s) => ({ at: 4.3 + s, name: "rush", vol: 0.05, rate: 0.8, cut: 4200 }))],
+    cues: [{ at: GUN[0] + 0.12, name: "gau8", vol: 0.5, rate: 1, cut: 8000 }, ...curtain.cues],
     events: (env) => [7, 15, ROUNDS - 1].map((k, i) => ({ ...strafe(k, env), at: strafe(k, env).at + 0.1 + i * 0.05, size: [9, 13, 21][i] })),
+    flares: curtain,
     lights: (t, env) => curtain.lights(t, env),
     draw(ctx, t, env) {
       const pose = warthogPose(t, env);
