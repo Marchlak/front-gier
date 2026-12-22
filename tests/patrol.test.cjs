@@ -10,6 +10,7 @@ function loadWorker() {
   const session = { activeTab: 1 };
   const destinations = [];
   const opened = [];
+  const windows = [];
   let clickIcon;
   function storage(db) {
     return {
@@ -24,6 +25,7 @@ function loadWorker() {
       create: async ({ url }) => opened.push(url),
       update: async (id, { url }) => destinations.push(url),
     },
+    windows: { update: async (id, { state }) => windows.push([id, state]) },
     storage: { local: storage(local), session: storage(session) },
   };
   const ctx = vm.createContext({ chrome, URL, importScripts: load });
@@ -36,8 +38,8 @@ function loadWorker() {
   const day = ctx.localDay();
   const key = "patrol:" + day;
   const send = (url, type, extra = {}, id = 1) =>
-    ctx.handle({ type, day, index: local[key]?.index, ...extra }, { tab: { id }, frameId: 0, url });
-  return { local, key, home, send, destinations, session, ctx, clickIcon, opened };
+    ctx.handle({ type, day, index: local[key]?.index, ...extra }, { tab: { id, windowId: 7 }, frameId: 0, url });
+  return { local, key, home, send, destinations, session, ctx, clickIcon, opened, windows };
 }
 
 test("Ikona otwiera menu, a dopiero Kontynuuj przenosi patrol do nowej karty", async () => {
@@ -208,4 +210,17 @@ test("Po resecie Krillion i Nisza czytają datę wejścia według własnej stref
   assert.equal(ctx.niszaResult(step).score, "70 pkt");
   delete data["krillion:stats:v1"].history["2025-01-01"];
   assert.equal(ctx.krillResult(step).hint, "panel_zmiana_dnia");
+});
+
+test("Pełny ekran strony publicznej przechodzi na okno, zanim otworzy się pierwsza gra", async () => {
+  const { send, destinations, windows } = loadWorker();
+  const site = "https://marchlak.github.io/front-gier/seria/";
+
+  await send(site, "start", { fullscreen: true });
+  assert.deepEqual(windows, [[7, "fullscreen"]]);
+  assert.deepEqual(destinations, ["https://loldle.net/classic"]);
+
+  const other = loadWorker();
+  await other.send(site, "start", { fullscreen: false });
+  assert.deepEqual(other.windows, []);
 });

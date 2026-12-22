@@ -161,6 +161,7 @@ async function handle(message, sender) {
     }
     await chrome.storage.local.set({[key]:saved});
     await chrome.storage.session.set({activeTab:tab,activeDay:day,scanLol:sequence[saved.index]?.game === "LoLdle"});
+    if (message.fullscreen === true) await chrome.windows.update(sender.tab.windowId,{state:"fullscreen"});
     await chrome.tabs.update(tab,{url:stageUrl(saved,day)});
     return {ok:true};
   }

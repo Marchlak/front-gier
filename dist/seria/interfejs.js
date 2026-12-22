@@ -1,6 +1,7 @@
 "use strict";
-// Keep controls in sync across extension pages, without enabling sound in new tabs.
-const sceneSession = location.protocol === "chrome-extension:" ? sessionStorage : null;
+const insideExtension = location.protocol === "chrome-extension:";
+// The extension remembers sound and volume for good. The public page always starts muted.
+const sceneMemory = insideExtension ? localStorage : null;
 const $ = (q) => document.querySelector(q);
 
 const paths = {
@@ -113,19 +114,44 @@ if (title) {
 }
 for (const el of document.querySelectorAll("[data-icon]"))
   el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
+// Browsers end a page's own fullscreen on every navigation. The extension switches the whole
+// window instead, so fullscreen lasts through all the games and back to the results.
+let fullscreen = false,
+  windowBefore = insideExtension ? sessionStorage.getItem("scene.window") : null;
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !e.repeat && !document.fullscreenElement)
-    $(".panel:not([inert]) header a")?.click();
+  if (e.key !== "Escape" || e.repeat || document.fullscreenElement) return;
+  // The browser itself closes a fullscreen window only with F11.
+  if (fullscreen && windowBefore) toggleFullscreen();
+  else $(".panel:not([inert]) header a")?.click();
 });
-function updateFullscreen() {
-  $("#full").innerHTML = icon(document.fullscreenElement ? "shrink" : "full");
-  $("#full").title = document.fullscreenElement ? tekst("scena_zamknij") : tekst("scena_pelny");
+async function updateFullscreen() {
+  fullscreen = insideExtension
+    ? (await chrome.windows.getCurrent()).state === "fullscreen"
+    : Boolean(document.fullscreenElement);
+  $("#full").innerHTML = icon(fullscreen ? "shrink" : "full");
+  $("#full").title = fullscreen ? tekst("scena_zamknij") : tekst("scena_pelny");
   $("#full").setAttribute("aria-label", $("#full").title);
 }
-$("#full").hidden = !document.fullscreenEnabled;
-$("#full").onclick = async () => {
-  if (document.fullscreenElement) await document.exitFullscreen();
-  else await document.documentElement.requestFullscreen();
-};
+async function toggleFullscreen() {
+  if (!insideExtension) {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+    return;
+  }
+  const { id, state } = await chrome.windows.getCurrent();
+  if (state === "fullscreen") {
+    await chrome.windows.update(id, { state: windowBefore ?? "normal" });
+    windowBefore = null;
+    sessionStorage.removeItem("scene.window");
+  } else {
+    await chrome.windows.update(id, { state: "fullscreen" });
+    windowBefore = state;
+    sessionStorage.setItem("scene.window", state);
+  }
+  await updateFullscreen();
+}
+$("#full").hidden = !insideExtension && !document.fullscreenEnabled;
+$("#full").onclick = toggleFullscreen;
 document.addEventListener("fullscreenchange", updateFullscreen);
+if (insideExtension) window.addEventListener("resize", updateFullscreen);
 updateFullscreen();

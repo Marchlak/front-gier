@@ -39,18 +39,21 @@ Skrypty działają na stronach sześciu gier oraz na stronie patrolu w GitHub Pa
 | Ekran startowy, podsumowanie i archiwum patroli | [dist/seria/](dist/seria/) |
 | Wejście tytułu i przycisków na ekranie głównym | [dist/seria/wejscie.js](dist/seria/wejscie.js) |
 | Światło, poświata, fale uderzeniowe i kamera | [dist/seria/swiatlo.js](dist/seria/swiatlo.js), źródła światła i pory dnia w [scena.js](dist/seria/scena.js) |
+| Pojazdy, samoloty, Goonsi, Kapitan Price i zrzut: wygląd, ruch, światła i dźwięki | [dist/seria/modele/](dist/seria/modele/) — `pojazdy.js`, `lot.js` i `postacie.js`, pozostałe pliki to wspólne narzędzia rysowania |
 | Wspólne style, ikona i animowana scena | [dist/wspolne/](dist/wspolne/) |
 | Opis przebiegu patrolu | [docs/flow-patrolu.html](docs/flow-patrolu.html) |
 
 ## Scena patrolu
 
-[Animacja](dist/seria/scena.js) zajmuje całą kartę startu, wyniku i archiwum. W prawym górnym rogu są przyciski dźwięku i pełnego ekranu. Klawisz **M** włącza lub wycisza dźwięk. Najedź na głośnik albo ustaw na nim fokus, aby zmienić głośność. Przechodzenie między panelami nie przerywa animacji ani dźwięku.
+[Animacja](dist/seria/scena.js) zajmuje całą kartę startu, wyniku i archiwum. W prawym górnym rogu są przyciski dźwięku i pełnego ekranu. Pełny ekran włączony we wtyczce obejmuje całe okno, więc trwa podczas przechodzenia między grami i na podsumowaniu. Na ekranach Front Gier zamkniesz go przyciskiem lub klawiszem Esc, a w grach klawiszem F11. Klawisz **M** włącza lub wycisza dźwięk. Najedź na głośnik albo ustaw na nim fokus, aby zmienić głośność. Przechodzenie między panelami nie przerywa animacji ani dźwięku.
 
 Ekran główny zaczyna się [wejściem](dist/seria/wejscie.js): noc, litery uderzające po kolei, przelot odrzutowców i wschód słońca. Przyciski działają od pierwszej chwili, a dowolny klawisz lub kliknięcie kończy wejście. Potem scena przechodzi przez zachód słońca, noc z reflektorami i flarami oraz świt; pełny cykl trwa niecałe dwie minuty. Ruch myszy przesuwa kamerę, a kliknięcie w tło wywołuje ostrzał w tym miejscu.
 
+Przez scenę przechodzą po kolei wszystkie [modele](dist/seria/modele/), w losowej kolejności i bez powtórek w jednej rundzie. Po Kapitanie Price zawsze nadlatuje wezwany przez niego A-10. Aby zacząć od wybranego modelu, dopisz do adresu strony np. `?pojazd=himars`. Identyfikatory to pola `id` w plikach modeli.
+
 [Światło](dist/seria/swiatlo.js) liczy karta graficzna przez WebGL2. Bez niego widać tę samą scenę bez oświetlenia i pory nocnej.
 
-[Dźwięki](dist/seria/audio/) są lokalne i wczytują się dopiero po włączeniu. Nowa karta zaczyna bez dźwięku. W obrębie karty rozszerzenie pamięta głośność i wyciszenie podczas przechodzenia między ekranami. Ukrycie karty zatrzymuje i wycisza scenę. Przy systemowym ograniczeniu ruchu scena pozostaje nieruchoma i cicha. Odsłuch działa w rozszerzeniu i przez HTTP(S). Źródłem części próbek są [kroki](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) i [wybuch](https://opengameart.org/content/explosion-0) autorstwa TinyWorlds (CC0). Pozostałe efekty powstały przez syntezę dźwięku.
+[Dźwięki](dist/seria/audio/) są lokalne. We wtyczce dźwięk jest od początku włączony, a wyciszenie i głośność zostają zapamiętane także po zamknięciu przeglądarki. Strona w GitHub Pages zaczyna bez dźwięku i wczytuje go dopiero po włączeniu. Ukrycie karty zatrzymuje i wycisza scenę. Przy systemowym ograniczeniu ruchu scena pozostaje nieruchoma i cicha. Odsłuch działa w rozszerzeniu i przez HTTP(S). Źródłem części próbek są [kroki](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) i [wybuch](https://opengameart.org/content/explosion-0) autorstwa TinyWorlds (CC0). Pozostałe efekty powstały przez syntezę dźwięku.
 
 ## Edycja napisów
 

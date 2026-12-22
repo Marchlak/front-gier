@@ -8,8 +8,12 @@ if (startButton) {
       if (label) label.textContent = tekst("przycisk_kontynuuj") + (label.nodeType === Node.TEXT_NODE ? " " : "");
     }
   });
-  startButton.addEventListener("click", event => {
-    if (event.isTrusted) chrome.runtime.sendMessage({type:"start"});
+  startButton.addEventListener("click", async event => {
+    if (!event.isTrusted) return;
+    // The page's own fullscreen would end on the way to the first game. Hand it over to the window.
+    const fullscreen = Boolean(document.fullscreenElement);
+    if (fullscreen) await document.exitFullscreen();
+    chrome.runtime.sendMessage({type:"start",fullscreen});
   });
 }
 

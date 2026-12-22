@@ -53,7 +53,13 @@ function createLighting(source, glow, repaint) {
           sum += tints[i].rgb * f * lights[i].w;
         }
         vec3 tone = mix(skyTone, groundTone, smoothstep(.42, .62, gl_FragCoord.y / size.y));
-        color = vec4(art * (tone + sum) + sum * .045 + shine, 1.);
+        // Lamps fill in the dark, and several of them together never burn out the picture.
+        // A sky that is already bright has little room left, so a flare may drift past the sun.
+        vec3 base = art * tone, more = art * sum + sum * .045;
+        float have = lum(base), add = lum(more);
+        float room = mix(.95, max(.78 - have, .02), smoothstep(.1, .36, have));
+        more *= room * (1. - exp(-add / room)) / max(add, .0001);
+        color = vec4(base + more + shine, 1.);
       }`,
     bright: `
       uniform sampler2D image, glow;
