@@ -1223,5 +1223,7 @@ function createPatrol() {
       ctx.restore();
     },
   };
-  return { goonsi: patrol, price, zrzut };
+  // The crew of the bunker is dressed on the same skeleton.
+  const rig = { person, head, leg, torso, bone, glove, pouch, crease, CHAR, LEATHER, SKIN, SLATE, OD, KHAKI, weapons };
+  return { goonsi: patrol, price, zrzut, rig };
 }

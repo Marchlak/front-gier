@@ -57,7 +57,7 @@
     last = 0,
     frame = 0,
     visible = true;
-  let sky, sun, clouds, hills, townBack, townFront, roofLine, foreground, w, h, ground;
+  let sky, sun, clouds, hills, townBack, townFront, field, bunkerArt, roofLine, w, h, ground;
   let windows = [];
   // One grid for every drawing pass.
   const detail = 1;
@@ -76,35 +76,6 @@
       Math.round(h * (w < h ? 0.17 : 0.285)),
       Math.round(Math.min(w * 0.105, h * 0.065)),
     ];
-  }
-  function snag({ box, poly }, x, y, size, tone, lean) {
-    const top = x + lean * size * 0.22;
-    poly(
-      [
-        [x - 2, y],
-        [x + 1, y],
-        [top + 1, y - size * 0.74],
-        [top - 1, y - size],
-        [top - 2, y - size * 0.75],
-      ],
-      tone,
-    );
-    for (let k = 0; k < 3; k++) {
-      const sign = k % 2 ? 1 : -1;
-      const bx = x + (top - x) * (0.3 + k * 0.2),
-        by = y - size * (0.32 + k * 0.2);
-      poly(
-        [
-          [bx - 1, by + 1],
-          [bx + 1, by],
-          [bx + sign * size * 0.21, by - size * 0.13],
-          [bx + sign * size * 0.25, by - size * 0.28],
-          [bx + sign * size * 0.18, by - size * 0.15],
-        ],
-        tone,
-      );
-    }
-    box(x - 2, y - 1, 5, 2, tone);
   }
   function terrain(paint) {
     let { box, poly } = paint;
@@ -239,143 +210,41 @@
     ({ box, poly } = brush(hills.getContext("2d")));
     ridge(0.457, h * 0.023, "#975770", 1);
     ridge(0.487, h * 0.018, "#744860", 2);
-    // Each facade extends all the way down into the next bank of earth.
+    // Houses reach all the way down into the rubble in front of them.
     const bottom = H(0.735);
-    function stack(x, y, height, dark, light) {
-      box(x, y - height, 4, height + 1, dark);
-      box(x + 3, y - height, 1, height, light);
-      box(x - 1, y - height, 6, 2, dark);
-      for (let k = 4; k < height; k += 7) box(x, y - height + k, 4, 1, "#2e263c77");
-    }
-    function facade(x, width, roof, layer, i, burn) {
-      const [dark, face, side, light, trim] = [
-        ["#52364f", "#65425a", "#593b52", "#ae6b69", "#7f5063"],
-        ["#3b2d49", "#4f3851", "#412f49", "#95566a", "#67435a"],
-        ["#241f36", "#392d44", "#30263d", "#835367", "#51364e"],
-      ][layer];
-      const left = x + 1,
-        end = x + width,
-        split = end - Math.floor(width * 0.24);
-      const n = layer + 1;
-      box(x, roof, width, bottom - roof, face);
-      box(split, roof, end - split, bottom - roof, side);
-      box(end - 1, roof, 1, bottom - roof, dark);
-      if (!burn) {
-        if (i % 4 === 0) {
-          let pitch = Math.min(8, Math.floor(width / 3));
-          poly(
-            [
-              [x - 1, roof],
-              [x + pitch, roof - pitch],
-              [end - pitch + 1, roof - pitch],
-              [end + 1, roof],
-            ],
-            dark,
-          );
-          box(x + pitch, roof - pitch, end - x - pitch * 2 + 1, 1, trim);
-        } else if (i % 4 === 1) {
-          box(x + 2, roof - 3, Math.floor(width * 0.48), 3, side);
-          box(x + 4, roof - 5, 2, 3, dark);
-        } else if (i % 4 === 2) {
-          for (let j = 0; j < width - 5; j += 6)
-            poly(
-              [
-                [x + j, roof],
-                [x + j + 6, roof - 4],
-                [x + j + 6, roof],
-              ],
-              dark,
-            );
-        }
-        box(x, roof, width, 1, trim);
-        box(x, roof + 1, width, 1, dark);
-        if (i % 6 === 1) stack(split, roof, layer === 1 ? 20 : 9, dark, trim);
-      }
-      const dx = layer === 0 ? 4 : layer === 1 ? 5 : 7,
-        dy = dx + 1;
-      for (let y = roof + 3; y < Math.min(roof + 43, bottom - 4); y += dy) {
-        if (layer) box(left, y + dy - 2, width - 2, 1, side);
-        for (let xx = left + 1; xx < end - n; xx += dx) {
-          const lit = r() < 0.105;
-          const tint = lit ? (layer === 2 ? "#cd7851" : "#c47a61") : dark;
-          box(xx, y, n, n + 1, tint);
-          if (lit) windows.push({ x: xx, y, n, layer, tint: n > 1 ? "#ffb762" : tint });
-          if (n > 1) {
-            box(xx, y + n + 1, n, 1, trim);
-            if (lit) box(xx, y + 1, 1, n, "#ffb762");
-            if (n === 3) box(xx + 1, y, 1, 4, side);
-          }
-        }
-      }
-      if (burn) {
-        const fx = Math.round(x + width * 0.48);
-        const size = Math.round(width * 0.24);
-        for (let j = x; j < end; j++) {
-          const cut =
-            Math.abs(j - fx) < size ? 0 : Math.floor(2 + 3 * r() + Math.min(7, Math.abs(j - fx) - size));
-          if (cut > 0) box(j, roof - cut, 1, cut + 1, side);
-          box(j, roof - cut, 1, 1, Math.abs(j - fx) < size + 2 ? "#b76850" : trim);
-        }
-        stack(end - 5, roof, 15, dark, "#8e5757");
-        box(x + 2, roof - 10, 2, 10, dark);
-        burnSites.push({ x: fx, y: roof, span: size, phase: i * 3.1, dx, dy });
-        box(fx - size, roof, 2 * size, 2, "#733d42");
-        for (let j = -1; j < 2; j++) {
-          let xx = fx + j * dx - 1;
-          box(xx, roof + 3, 3, 5, "#2b2236");
-          box(xx, roof + 3, 2, 3, "#b05642");
-          box(xx, roof + 6, 2, 1, "#ffc075");
-        }
-      }
-    }
     townBack = layer(() => {});
     townFront = layer(() => {});
+    field = layer(() => {});
     windows = [];
-    ({ box, poly } = brush(townBack.getContext("2d")));
-    for (let depth = 0; depth < 2; depth++) {
-      let i = depth;
-      for (let x = -5; x < w; i++) {
+    // Two distant rows of houses. Only their places are decided here, horizon.paint() draws them.
+    const rows = [[], []];
+    const cells = (from, to, step) => Math.max(0, Math.ceil((to - from) / step));
+    rows.forEach((row, depth) => {
+      for (let x = -5; x < w; ) {
         const width = Math.floor(8 + depth * 7 + r() * (9 + depth * 8));
         const roof = H(0.454 + 0.065 * depth + r() * 0.061 + 0.014 * Math.sin(x * 0.021));
-        facade(x, width, roof, depth, i, false);
+        row.push({ x, width, roof });
+        // Skips ahead in the noise. Without it every house in the city would change its size.
+        const floors = cells(roof + 3, Math.min(roof + 43, bottom - 4), 5 + depth);
+        for (let n = floors * cells(x + 2, x + width - depth - 1, 4 + depth); n > 0; n--) r();
         x += width - Math.floor(2 * r());
       }
-    }
-    const bx = Math.floor(w * 0.695),
-      by = H(w < h ? 0.47 : 0.447);
-    box(bx - 5, by, 11, bottom - by, "#473449");
-    box(bx + 2, by, 4, bottom - by, "#6b4155");
-    poly(
-      [
-        [bx - 6, by],
-        [bx, by - 17],
-        [bx + 7, by],
-      ],
-      "#473449",
-    );
-    box(bx, by - 21, 1, 8, "#473449");
-    box(bx - 2, by - 19, 5, 1, "#473449");
-    box(bx - 6, by, 13, 1, "#a76463");
-    for (let j = -3; j <= 3; j += 3) box(bx + j, by + 3, 1, 4, "#d58662");
-    const towerX = Math.floor(w * 0.92),
-      towerY = H(0.44);
-    const tower = "#352943";
-    for (let j = 0; j < 2; j++) {
-      const tx = towerX + j * 12;
-      box(tx, towerY, 2, bottom - towerY, tower);
-      box(tx, towerY - 18, 1, 18, tower);
-    }
-    for (let k = 0; k < bottom - towerY - 12; k += 12) {
-      for (let j = 0; j < 12; j++) {
-        box(towerX + j, towerY + k + j, 2, 1, tower);
-        box(towerX + 12 - j, towerY + k + j, 2, 1, tower);
-      }
-    }
-    box(towerX - 2, towerY - 9, 18, 10, tower);
-    box(towerX - 4, towerY - 10, 22, 2, tower);
-    box(towerX - 1, towerY - 6, 15, 3, "#b56b5c");
-    box(towerX + 5, towerY - 6, 2, 3, tower);
-    // Foreground row follows the same terrain profile as the rubble bank.
+    });
+    horizon.paint({
+      canvas: townBack,
+      hills,
+      brush,
+      far: rows[0],
+      mid: rows[1],
+      windows,
+      bottom,
+      w,
+      h,
+      sunX: sx,
+      church: { x: Math.floor(w * 0.695), y: H(w < h ? 0.47 : 0.447) },
+      tower: { x: Math.floor(w * 0.92), y: H(0.44) },
+    });
+    // The street row, with two houses on fire.
     burnSites.length = 0;
     let j = 0;
     const blocks = [];
@@ -394,143 +263,24 @@
         chosen.roof = H(w < h ? 0.602 : f > 0.5 ? 0.565 : 0.583);
       }
     }
-    paint = brush(townFront.getContext("2d"));
-    ({ box, poly } = paint);
-    for (const block of blocks) facade(block.x, block.width, block.roof, 2, block.i, block.burn);
-    ridge(0.656, h * 0.012, "#2c233b", 3);
-    for (let x = -8; x < w; x += 5 + Math.floor(r() * 6)) {
-      const y = H(0.666 + 0.009 * Math.sin(x * 0.041));
-      const size = Math.floor(4 + r() * 14);
-      box(x, y - size, 9, 38, "#282239");
-      box(x + 1, y - size, 6, 1, "#584053");
-      if (r() < 0.3) snag(paint, x, y, 12 + r() * 18, "#252035", r() - 0.5);
-    }
-    ridge(0.691, h * 0.015, "#201e31", 2);
-    for (let i = 0; i < w * 0.28; i++) {
-      const x = Math.floor(r() * w),
-        y = H(0.68 + r() * 0.043);
-      box(x, y, Math.round(1 + r() * 6), 1, "#392c41");
-    }
-    ridge(0.731, h * 0.006, "#392d3e", 1);
-    for (let i = 0; i < w * 0.39; i++) {
-      const x = Math.floor(r() * w),
-        y = H(0.743 + r() * 0.04);
-      box(x, y, Math.round(1 + r() * 7), 1, r() > 0.6 ? "#715054" : "#231f30");
-    }
-    for (let i = 0; i < w * 0.53; i++) {
-      const x = Math.floor(r() * w),
-        y = H(0.799 + r() * 0.044);
-      box(x, y, Math.round(1 + r() * 6), 1, r() > 0.65 ? "#4c3746" : "#2e2437");
-    }
-    for (let x = 0; x < w; x += 5) {
-      box(x, ground + 4, 3, 1, "#543943");
-      box(x + 1, ground + 5, 3, 1, "#2d2032");
-    }
-    box(0, ground - 3, w, 4, "#493443");
-    box(0, ground + 1, w, 1, "#231d30");
-    for (let j = 0; j < w; j += Math.round(2 + r() * 11))
-      box(j, ground - 3, 2 + Math.floor(r() * 5), 1, "#845555");
+    const street = townFront.getContext("2d");
+    town.row({ ctx: street, ...brush(street), blocks, windows, burnSites, bottom, w, h, sunX: sx });
+    windows = horizon.douse(townBack, windows, burnSites);
+    outskirts.paint({ ctx: field.getContext("2d"), brush, w, h, ground, sunX: sx });
   }
 
-  function trench({ box, poly }) {
-    const r = noise(24);
-    // Each bay has a stepped lip, timber lining and a staggered sandbag parapet.
-    const lip = (x) => Math.round(h * 0.845 + Math.sin(x * 0.018) * 4 + (Math.floor(x / 84) % 2) * 5);
-    for (let x = 0; x < w; x += 2) box(x, lip(x), 2, h - lip(x), "#1a1927");
-    for (let x = 0; x < w; x += 19) {
-      const y = lip(x);
-      box(x, y + 7, 18, h - y - 7, "#342b36");
-      for (let j = y + 10; j < h; j += 5) {
-        box(x, j, 18, 1, "#1e1e2b");
-        box(x + 3, j - 1, 10, 1, "#463940");
-      }
-      if (Math.floor(x / 19) % 3 === 0) {
-        box(x, y + 4, 4, h - y, "#302f37");
-        box(x + 1, y + 4, 1, h - y, "#65605a");
-      }
-    }
-    for (let row = 0; row < 2; row++)
-      for (let x = -20 + row * 9; x < w; x += 18) {
-        const y = lip(x) - row * 4,
-          tone = r() > 0.5 ? "#695755" : "#54494a";
-        box(x + 1, y, 15, 5, "#393b39");
-        box(x + 2, y - 1, 13, 5, tone);
-        box(x + 4, y - 1, 9, 1, "#9f7756");
-        box(x + 14, y + 1, 1, 2, "#514f48");
-      }
-    for (let x = 0; x < w; x += 2) {
-      const y = h - 4 + Math.sin(x * 0.026) * 3 - r() * 3;
-      box(x, y, 2, h - y, "#101320");
-      if (r() < 0.12)
-        poly(
-          [
-            [x, y + 1],
-            [x - 2, y - 5 - r() * 3],
-            [x + 2, y],
-          ],
-          "#31333a",
-        );
-    }
-  }
-  const silhouette = [
-    "          ###                        ",
-    "          +++                        ",
-    "         #####                       ",
-    "####    ######+++++++##              ",
-    "#++#########*****########++++++###   ",
-    "############++++++###############+   ",
-    "###   #######     ###                ",
-    "      ##  ##+#                       ",
-    "      ##   #+#                       ",
-    "           ####                      ",
-  ];
-  function carried(x, y, slope, accent) {
-    const tones = { "#": "#101320", "+": "#787366", "*": accent };
-    silhouette.forEach((s, j) => {
-      for (let i = 0; i < s.length; i++) {
-        if (s[i] === " ") continue;
-        box(x + i - 8, y + j - 5 + Math.round((i - 8) * slope), 1, 1, tones[s[i]]);
-      }
-    });
-  }
-  function bottle(x, y, tilt) {
-    const sprite = [
-      "  ###  ",
-      "  ###  ",
-      "  #l#  ",
-      " #llm# ",
-      "#llllm#",
-      "#lmmmD#",
-      "#lmmmD#",
-      "#llllm#",
-      "#lmmmD#",
-      "#wwwww#",
-      "#wwwww#",
-      "#lmmmD#",
-      "#lmmmD#",
-      "#llllm#",
-      "#mDDDm#",
-      " ##### ",
-    ];
-    const colors = { "#": "#15172b", l: "#a5e0dc", m: "#4ca3ba", D: "#29637e", w: "#f4d8ac" };
-    const a = tilt * 2.0,
-      sn = Math.sin(a),
-      cs = Math.cos(a);
-    for (let j = -4; j <= 17; j++)
-      for (let u = -4; u <= 17; u++) {
-        const ch = sprite[Math.round(u * sn + j * cs)]?.[Math.round(u * cs - j * sn) + 3];
-        if (colors[ch]) box(x + u, y + j, 1, 1, colors[ch]);
-      }
-  }
-  function gesture(t, start, stop) {
-    const a = Math.max(0, Math.min(1, (t - start) / (stop - start)));
-    return a * a * (3 - 2 * a);
-  }
 
   // ---- Who passes by ----
   // Models live in modele/. Each one knows its own way across the scene, its lights, hits and sounds.
   const { units: planesAndRockets, paintBody } = createAircraft();
-  const units = { ...createVehicles(), ...planesAndRockets, ...createPatrol() };
+  const { rig, ...patrol } = createPatrol();
+  const units = { ...createVehicles(), ...planesAndRockets, ...patrol };
+  // ---- Where they pass ----
+  // Scenery lives in sceneria/: from the far hills, through the city and the field, down to the bunker.
+  const horizon = createSkyline(noise),
+    town = createTown(noise),
+    outskirts = createField(noise),
+    bunker = createBunker({ brush, noise, rig });
   const env = { w: 0, h: 0, ground: 0, night: 0, dark: 0, seed: 0 };
   const environment = () => Object.assign(env, { w, h, ground, night });
   const between = (min, max) => min + Math.random() * (max - min);
@@ -819,320 +569,7 @@
     }
   }
 
-  function sentry(i) {
-    const b = box,
-      p = poly,
-      k = "#131522",
-      [shadow, mid, base, hi, rim] = camp[i];
-    b(-14, -32, 7, 13, k);
-    b(-13, -31, 5, 11, mid);
-    b(-12, -31, 4, 1, hi);
-    b(-13, -34, 3, 7, shadow);
-    b(-13, -39, 1, 6, k);
-    p(
-      [
-        [-12, -20],
-        [-11, -32],
-        [-6, -36],
-        [4, -36],
-        [8, -31],
-        [9, -19],
-      ],
-      k,
-    );
-    b(-9, -32, 16, 12, mid);
-    b(-7, -34, 12, 5, base);
-    b(-4, -36, 10, 3, shadow);
-    b(-7, -34, 8, 1, hi);
-    b(-9, -22, 15, 2, k);
-    for (let n = 0; n < 3; n++) {
-      b(n * 3, -30, 3, 10, shadow);
-      b(n * 3, -28, 2, 7, base);
-      b(n * 3, -28, 2, 1, hi);
-      b(n * 3, -24, 2, 1, mid);
-    }
-    b(-11, -25, 6, 6, k);
-    b(-10, -24, 4, 4, base);
-    b(-10, -24, 4, 1, hi);
-    b(4, -16, 6, 4, shadow);
-    b(5, -16, 4, 1, hi);
-    ctx.save();
-    ctx.translate(i === 2 ? 2 : 0, i === 2 ? 1 : 0);
-    b(-6, -46, 14, 11, k);
-    b(-3, -43, 11, 7, "#ad6848");
-    b(3, -42, 5, 5, "#e19867");
-    b(5, -42, 3, 1, k);
-    b(6, -41, 1, 1, k);
-    b(7, -40, 3, 2, "#ffb777");
-    b(1, -38, 5, 3, "#493338");
-    b(4, -36, 4, 2, "#5b403a");
-    b(6, -37, 2, 1, "#a35c47");
-    if (i === 1) {
-      b(-7, -48, 15, 6, k);
-      b(-4, -51, 10, 3, k);
-      b(-6, -48, 13, 4, base);
-      b(-4, -50, 9, 3, hi);
-      b(-7, -46, 16, 3, mid);
-      b(4, -46, 4, 1, rim);
-      for (let j = -5; j < 8; j += 3) b(j, -45, 1, 2, hi);
-      b(2, -40, 8, 5, shadow);
-      b(6, -39, 4, 1, hi);
-      b(-3, -36, 10, 2, base);
-    } else {
-      p(
-        [
-          [-9, -42],
-          [-8, -49],
-          [-4, -52],
-          [4, -52],
-          [9, -48],
-          [10, -43],
-        ],
-        k,
-      );
-      p(
-        [
-          [-8, -43],
-          [-7, -48],
-          [-4, -51],
-          [3, -51],
-          [8, -48],
-          [9, -44],
-        ],
-        base,
-      );
-      b(-4, -51, 7, 1, hi);
-      b(4, -49, 3, 1, rim);
-      b(-7, -46, 16, 2, shadow);
-      b(-9, -44, 19, 1, hi);
-      b(-5, -49, 3, 2, mid);
-      b(2, -47, 3, 1, mid);
-      if (!i) {
-        b(4, -49, 7, 4, k);
-        b(6, -48, 4, 2, "#8fb1b4");
-        b(9, -48, 1, 1, "#ffdda0");
-      } else {
-        b(3, -43, 7, 4, k);
-        b(5, -42, 4, 2, "#af7151");
-        b(7, -42, 2, 1, "#ffd57b");
-        b(0, -38, 9, 4, mid);
-        b(2, -38, 6, 1, hi);
-      }
-    }
-    b(-5, -45, 6, 8, k);
-    b(-4, -44, 4, 6, mid);
-    b(-3, -43, 3, 3, hi);
-    b(-2, -38, 5, 1, k);
-    b(3, -37, 2, 1, k);
-    ctx.restore();
-  }
-  const camp = [
-    ["#292b2c", "#4f594d", "#788462", "#a7aa77", "#ebbd7c"],
-    ["#292430", "#5c4840", "#7e634f", "#ad895e", "#f2bb76"],
-    ["#20242c", "#374049", "#54615c", "#83927c", "#e7b373"],
-  ];
 
-  function trenchCrew() {
-    const ink = "#161925",
-      boot = "#272633",
-      leather = "#805440",
-      brass = "#e3ad6b";
-    const faces = [
-      ["#b07353", "#d39164", "#ffc48a", "#543331"],
-      ["#93543e", "#bd7556", "#ef9960", "#432835"],
-      ["#b47454", "#d79665", "#ffc692", "#6a4432"],
-    ];
-    const cloth = camp;
-    function person(i) {
-      const [shadow, mid, base, hi, rim] = cloth[i];
-      const [skinD, skin, skinL, hair] = faces[i];
-      const b = box,
-        p = poly;
-      const frame = Math.floor(elapsed * 8);
-      // Seated pose, alternating boots and a worn field pack.
-      b(-22, -1, 50, 2, "#141521");
-      b(-16, -13, 22, 4, ink);
-      b(-15, -12, 20, 2, "#70513f");
-      b(-15, -12, 13, 1, "#9b7550");
-      b(-14, -9, 4, 9, boot);
-      b(-14, -9, 1, 7, leather);
-      p(
-        [
-          [-9, -21],
-          [4, -22],
-          [18, -17],
-          [19, -5],
-          [13, -4],
-          [11, -12],
-          [2, -10],
-          [-8, -12],
-        ],
-        ink,
-      );
-      p(
-        [
-          [-5, -20],
-          [5, -20],
-          [17, -16],
-          [18, -9],
-          [13, -9],
-          [12, -14],
-          [4, -13],
-        ],
-        mid,
-      );
-      b(13, -16, 4, 2, base);
-      b(15, -13, 2, 3, base);
-      p(
-        [
-          [-13, -22],
-          [-7, -23],
-          [7, -18],
-          [11, -14],
-          [7, -6],
-          [0, -7],
-          [2, -12],
-          [-9, -12],
-          [-13, -15],
-        ],
-        ink,
-      );
-      p(
-        [
-          [-12, -20],
-          [-4, -20],
-          [7, -17],
-          [10, -14],
-          [6, -7],
-          [1, -8],
-          [4, -13],
-          [-8, -13],
-          [-12, -16],
-        ],
-        mid,
-      );
-      b(-9, -17, 13, 2, base);
-      b(0, -16, 7, 2, base);
-      b(5, -16, 3, 1, hi);
-      b(4, -12, 3, 2, base);
-      b(-10, -15, 6, 1, shadow);
-      for (const [x, y] of [
-        [12, -1],
-        [0, 0],
-      ]) {
-        b(x, y - 8, 7, 8, ink);
-        b(x + 1, y - 7, 5, 4, "#503a33");
-        b(x, y - 8, 7, 1, "#a27b4f");
-        b(x + 3, y - 6, 3, 1, "#956746");
-        b(x, y - 4, 10, 5, ink);
-        b(x + 1, y - 3, 8, 2, "#584036");
-        b(x + 6, y - 3, 3, 1, "#b4845a");
-        b(x + 1, y, 8, 1, "#323139");
-      }
-      const lift = Math.round(Math.sin(frame * 0.44 + i) * 0.57);
-      ctx.translate(0, lift);
-      sentry(i);
-      b(5, -16, 5, 4, shadow);
-      b(5, -16, 4, 1, hi);
-      const arm = (x, y) => {
-        p(
-          [
-            [-9, -32],
-            [-3, -33],
-            [1, -26],
-            [x, y - 2],
-            [x + 2, y + 2],
-            [-2, -21],
-            [-10, -24],
-          ],
-          shadow,
-        );
-        p(
-          [
-            [-9, -31],
-            [-5, -32],
-            [-1, -25],
-            [x, y - 1],
-            [x + 1, y + 1],
-            [-3, -23],
-            [-9, -25],
-          ],
-          base,
-        );
-        b(-8, -32, 4, 2, hi);
-        b(-10, -30, 2, 4, mid);
-        b(-8, -28, 4, 2, mid);
-        b(-8, -28, 4, 1, hi);
-        b(-5, -25, 3, 1, hi);
-        b(x - 2, y - 1, 2, 4, mid);
-        b(x, y - 2, 4, 4, skinD);
-        b(x, y - 2, 4, 2, skinL);
-        b(x + 3, y - 1, 2, 2, skin);
-      };
-      if (i === 0) {
-        const phase = (elapsed + 1.55) % 6.8;
-        const lift = gesture(phase, 0.55, 1.66) - gesture(phase, 3, 4);
-        const tilt = gesture(phase, 1.1, 2.1) - gesture(phase, 2.8, 3.54);
-        const x = Math.round(13 - 5 * lift),
-          y = Math.round(-28 - 9 * lift);
-        bottle(x, y, tilt);
-        const hx = x + Math.round(9 * Math.sin(tilt * 2)),
-          hy = y + Math.round(9 * Math.cos(tilt * 2));
-        p(
-          [
-            [0, -25],
-            [hx - 1, hy - 2],
-            [hx, hy + 2],
-            [-1, -21],
-          ],
-          shadow,
-        );
-        p(
-          [
-            [0, -25],
-            [hx - 1, hy - 1],
-            [hx, hy + 1],
-            [-1, -22],
-          ],
-          base,
-        );
-        arm(hx - 3, hy);
-        b(hx - 1, hy - 2, 4, 1, "#ffbf81");
-      } else if (i === 1) {
-        const movement = Math.round(Math.sin(elapsed * 1.6) * 0.6);
-        b(12, -23, 5, 4, mid);
-        b(15, -24, 5, 3, skin);
-        carried(2, -22 + movement, -0.15, "#976648");
-        b(16, -25 + movement, 4, 3, skinD);
-        b(16, -26 + movement, 4, 2, skinL);
-        arm(2, -21 + movement);
-        b(2, -22 + movement, 4, 2, mid);
-      } else {
-        const phase = (elapsed + 2.35) % 8.2;
-        const up = gesture(phase, 1, 2) - gesture(phase, 4.6, 5.4);
-        const y = Math.round(-23 - 13 * up),
-          x = Math.round(16 - 4 * up);
-        b(x + 3, y - 15, 1, 12, ink);
-        b(x + 3, y - 15, 1, 2, hi);
-        b(x - 3, y - 6, 8, 13, ink);
-        b(x - 2, y - 5, 6, 11, "#343746");
-        b(x - 2, y - 4, 5, 3, "#87c6b7");
-        b(x, y - 4, 2, 1, "#d7f0bc");
-        b(x - 2, y, 5, 1, ink);
-        b(x - 2, y + 2, 5, 1, ink);
-        b(x, y - 7, 2, 1, up > 0.95 && frame % 5 < 3 ? "#f9b951" : "#703b2d");
-        arm(x - 4, y + 2);
-        b(x - 3, y + 1, 4, 2, mid);
-      }
-    }
-    for (let i = 0; i < 3; i++) {
-      ctx.save();
-      ctx.translate(Math.round(w * [0.207, 0.504, 0.773][i]), h - 4);
-      if (i === 1) ctx.scale(-1, 1);
-      person(i);
-      ctx.restore();
-    }
-  }
 
   function atmosphere() {
     ctx.save();
@@ -1159,123 +596,7 @@
       box(x, h * (0.465 + (i % 6) * 0.035), 40 + i * 3, 1 + (i % 3), "#f1ba8c15");
     }
   }
-  function edge() {
-    ctx.save();
-    const col = "#101424";
-    const y = h * 0.79;
-    const post = w * 0.044,
-      top = h * 0.316;
-    poly(
-      [
-        [post - 3, y],
-        [post + 2, y],
-        [post + 9, top],
-        [post + 6, top],
-      ],
-      col,
-    );
-    for (let j = 0; j < 2; j++) {
-      box(post - 4, top + 4 + j * 9, 22, 2, col);
-      for (let k = 0; k < 4; k++) box(post - 2 + k * 5, top + 1 + j * 9, 2, 4, col);
-    }
-    for (let j = 0; j < 3; j++) {
-      for (let i = -1; i < post + 7; i++)
-        box(i, top + 3 + j * 5 - (post + 7 - i) * (0.54 - j * 0.31), 1, 1, col);
-      for (let i = 0; i < w * 0.165; i++) {
-        const a = i / (w * 0.165);
-        const cable = (u) => Math.round(top + 4 + j * 4 + h * (u * 0.225 + (0.26 + j * 0.05) * u * (1 - u)));
-        const y0 = cable(a),
-          y1 = cable((i + 1) / (w * 0.165));
-        box(post + 7 + i, Math.min(y0, y1), 1, Math.max(1, Math.abs(y1 - y0)), col);
-      }
-    }
-    const x2 = post + 7 + w * 0.165;
-    poly(
-      [
-        [x2 - 1, top + h * 0.225],
-        [x2 + 1, top + h * 0.225],
-        [x2 + 5, y - 17],
-        [x2 + 2, y - 17],
-      ],
-      col,
-    );
-    box(x2 - 6, top + h * 0.225 + 4, 14, 2, col);
-    ctx.restore();
-  }
-  function wire() {
-    ctx.save();
-    const col = "#101320";
-    for (let j = 0; j < 2; j++) {
-      ctx.save();
-      if (j) {
-        ctx.translate(w, 0);
-        ctx.scale(-1, 1);
-      }
-      for (let x = 0; x < w * 0.18; x++) {
-        const slope = 0.769 * h + Math.sin(x * 0.056) * 3;
-        if (x % 27 === 4)
-          poly(
-            [
-              [x - 1, slope + 18],
-              [x + 1, slope + 19],
-              [x - 3, slope - 5],
-              [x - 5, slope - 4],
-            ],
-            col,
-          );
-        let y = slope + 6 * Math.sin(x * 0.41);
-        const y2 = slope + 6 * Math.sin((x + 1) * 0.41);
-        box(x, Math.min(y, y2), 1, Math.max(1, Math.abs(Math.round(y) - Math.round(y2))), col);
-        box(x, slope + 3, 1, 1, col);
-        if (x % 9 === 0) {
-          box(x - 1, y - 1, 3, 1, col);
-          box(x + 1, y + 1, 1, 2, col);
-        }
-      }
-      ctx.restore();
-    }
-    ctx.restore();
-  }
 
-  function trenchLight({ box: b, poly: p }) {
-    const r = noise(335);
-    for (let i = 0; i < w; i += 19) {
-      const y = Math.round(h * 0.845 + Math.sin(i * 0.018) * 4 + (Math.floor(i / 84) % 2) * 5);
-      for (let j = y + 10; j < h - 5; j += 5) {
-        b(i + 4 + r() * 5, j + 2, 3 + r() * 4, 1, "#59403c");
-        if (r() > 0.3) b(i + 15, j + 1, 1, 1, "#8f634e");
-      }
-    }
-    if (w < 260) return;
-    for (let i = 0; i < 2; i++) {
-      const left = Math.round(w * (i ? 0.65 : 0.33));
-      b(left - 8, h - 13, 17, 11, "#191725");
-      b(left - 7, h - 12, 15, 9, "#744837");
-      b(left - 6, h - 11, 13, 7, "#4a3030");
-      b(left - 7, h - 12, 15, 1, "#bd8550");
-      for (let j = 0; j < 7; j++) b(left - 6 + j * 2, h - 5 - j, 3, 1, "#916043");
-      b(left - 6, h - 11, 1, 9, "#a76a45");
-      b(left + 6, h - 11, 1, 9, "#a76a45");
-      b(left - 4, h - 24, 8, 12, "#201c25");
-      b(left - 3, h - 22, 6, 7, "#f28a36");
-      b(left - 1, h - 21, 2, 5, "#ffed9d");
-      b(left - 5, h - 24, 10, 2, "#94644b");
-      b(left - 2, h - 27, 4, 3, "#33212a");
-    }
-  }
-  function lanterns() {
-    if (w < 260) return;
-    for (const fraction of [0.33, 0.65]) {
-      const x = Math.round(w * fraction),
-        y = h - 19;
-      const rad = 23 + 2 * Math.sin(elapsed * 4) + Math.sin(elapsed * 11);
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, rad);
-      glow.addColorStop(0, "#ffbe5587");
-      glow.addColorStop(0.4, "#ff8b382b");
-      glow.addColorStop(1, "#fa622500");
-      box(x - rad, y - rad, 2 * rad, 2 * rad, glow);
-    }
-  }
 
   // Sound design, synthesized locally with four footsteps and one explosion from TinyWorlds (CC0).
   // https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
@@ -1302,6 +623,9 @@
       "jet",
       "flyby",
       "switch",
+      "generator",
+      "radio",
+      "lamp",
     ];
     const button = document.querySelector("#audioToggle"),
       level = document.querySelector("#volume");
@@ -1331,6 +655,8 @@
       wanted = false,
       live = false;
     let motor = null,
+      genset = null,
+      receiver = null,
       pass,
       prev = -1,
       steps = [];
@@ -1436,7 +762,7 @@
       live = next;
       prev = -1;
       pass = undefined;
-      motor = null;
+      motor = genset = receiver = null;
       for (const v of voices) stop(v, 0.012);
       if (!live) {
         if (master) target(master.gain, 0, 0.009);
@@ -1519,6 +845,28 @@
       );
       target(motor.low.frequency, 700 + proximity * (fly ? 7200 : 4700), 0.11);
     }
+    const side = (x) => clamp(((2 * x) / w - 1) * 0.92);
+    // Life below the road: a generator that chokes with every power cut, a radio and lamps coming back.
+    function bunkerNoise({ generator, run, radio, clicks, cut }) {
+      if (!live) return;
+      if (generator !== undefined) {
+        genset ??= play("generator", 0, side(generator), 1, 1500, true);
+        if (genset) {
+          target(genset.amp.gain, 0.085 * run, 0.07);
+          target(genset.node.playbackRate, 0.4 + 0.6 * run, 0.09);
+          target(genset.lr.pan, side(generator), 0.06);
+        }
+      }
+      if (radio !== undefined) {
+        receiver ??= play("radio", 0, side(radio), 1, 5200, true);
+        if (receiver) {
+          target(receiver.amp.gain, 0.04, 0.2);
+          target(receiver.lr.pan, side(radio), 0.06);
+        }
+      }
+      if (cut) play("lamp", 0.2, 0, 0.5, 1900);
+      for (const { x, tube } of clicks) play("lamp", tube ? 0.075 : 0.06, side(x), (tube ? 1.25 : 0.95) * rnd(0.93, 1.07));
+    }
     function frame(pose, age, view) {
       if (!live) return;
       const fresh = pass !== passStart;
@@ -1528,7 +876,6 @@
         stop(motor, 0.047);
         motor = null;
       }
-      const side = (x) => clamp(((2 * x) / w - 1) * 0.92);
       const closeness = (x, reach, far) => Math.max(0, Math.min(1, (x + far) / reach, (w - x + far) / reach));
       const pan = side(pose.x);
       const near = pose.out ? 0 : closeness(pose.x, w * 0.21 + 100, 100) * (1 - 0.38 * pan * pan);
@@ -1594,7 +941,7 @@
       });
     const hit = (name, vol, x = w / 2, rate = 1, cut = 9000, delay = 0) =>
       play(name, vol, ((2 * x) / w - 1) * 0.9, rate * rnd(0.93, 1.08), cut, false, delay);
-    return { frame, sync, hit };
+    return { frame, sync, hit, bunker: bunkerNoise };
   }
   const sounds = soundScene();
 
@@ -1602,8 +949,16 @@
   const clamp01 = (n) => Math.max(0, Math.min(1, n));
   const smooth = (n) => clamp01(n) ** 2 * (3 - 2 * clamp01(n));
   const mix = (a, b, f) => a + (b - a) * f;
-  // How far each layer follows the camera.
-  const planes = { sky: 0.05, clouds: 0.16, hills: 0.26, back: 0.45, front: 0.8, near: 1.4 };
+  // The bunker and the road above it stand still. The further away a layer is, the more it follows the mouse.
+  // Sideways, up and down, and how far it rises when the opening starts.
+  const planes = {
+    sky: [0.5, 0, 0.05],
+    clouds: [0.42, 0.2, 0.16],
+    hills: [0.32, 0.2, 0.26],
+    back: [0.2, 0.15, 0.45],
+    front: [0, 0, 0.8],
+    near: [0, 0, 0.8],
+  };
   const camera = { x: 0, y: 0, aimX: 0, aimY: 0, lift: 0, zoom: 1, shakeX: 0, shakeY: 0 };
   const pointer = { x: 0, y: 0, power: 0, inside: false };
   let lights = [],
@@ -1659,7 +1014,10 @@
     return { skyTone: tone.slice(0, 3), groundTone: tone.slice(3) };
   }
 
-  const place = (plane) => [snap(-camera.x * planes[plane]), snap((camera.lift - camera.y) * planes[plane])];
+  function place(plane) {
+    const [across, along, rise] = planes[plane];
+    return [snap(camera.x * across), snap(camera.y * along + camera.lift * rise)];
+  }
   function onPlane(plane, paint) {
     ctx.save();
     ctx.translate(...place(plane));
@@ -1705,6 +1063,7 @@
   }
   function shake(amount) {
     trauma = Math.min(1, trauma + amount);
+    bunker.jolt(amount, elapsed);
   }
   function scatter(x, y, count, speed, tint, spread = Math.PI * 2, aim = -Math.PI / 2) {
     for (let i = 0; i < count && sparks.length < 420; i++) {
@@ -1727,7 +1086,8 @@
   function strike(x, y) {
     const [dx, dy] = place("front");
     x -= dx;
-    y -= dy;
+    // Nothing gets through to the bunker: the shell lands on the road above it.
+    y = Math.min(y - dy, ground - 6);
     const air = y < roofLine[1][Math.max(0, Math.min(w - 1, Math.round(x)))] - 4;
     if (shells.filter((shell) => shell.called).length >= 7) return;
     shells.push({ x, y, air, called: true, size: air ? 15 : 22, born: elapsed, fall: 0.26, seed: elapsed * 997 });
@@ -2265,6 +1625,23 @@
     sounds.frame(pose, age, view);
   }
 
+  function drawBunker() {
+    const supply = bunker.step({ t: elapsed, night, flash });
+    drawLayer(bunkerArt, "near");
+    onPlane("near", () => {
+      bunker.live({ ctx, ball: fireball, t: elapsed, trauma });
+      bunker.shade(ctx);
+      bunker.emit({ ctx, t: elapsed });
+    });
+    onGlow(() => {
+      cover(bunkerArt, "near");
+      ctx.globalAlpha = 1;
+      onPlane("near", () => bunker.emit({ ctx, t: elapsed, bloom: true }));
+    });
+    for (const { x, y, radius, tint, power } of bunker.outside({ night })) light(x, y, radius, tint, power, "near");
+    sounds.bunker(supply);
+  }
+
   function draw() {
     if (elapsed - passStart >= current.duration + 0.35) {
       passStart = elapsed;
@@ -2295,16 +1672,21 @@
     skyTracers("far");
     onPlane("back", () => blasts(0, "back"));
     drawLayer(townBack, "back");
+    onPlane("back", () => horizon.live({ ctx, ball: fireball, t: elapsed }));
+    onGlow(() => onPlane("back", () => horizon.glow({ ctx, t: elapsed, night })));
     onPlane("front", () => blasts(1, "front"));
     drawLayer(townFront, "front");
+    onPlane("front", () => town.live({ ctx, ball: fireball, t: elapsed }));
     atmosphere();
     onPlane("front", distantFire);
     skyTracers("middle");
+    onGlow(() => cover(field, "front"));
+    drawLayer(field, "front");
+    onPlane("front", () => outskirts.live({ ctx, box, ball: fireball, t: elapsed, trauma }));
     drawSquadron();
     onPlane("front", () => {
       blasts(2, "front");
       drawShells();
-      edge();
     });
     for (const { x, y, phase } of burnSites) {
       const flicker = 0.9 + 0.2 * Math.sin(elapsed * 9 + phase) * Math.sin(elapsed * 5.3 + phase);
@@ -2312,15 +1694,7 @@
     }
 
     drawUnit();
-    onPlane("near", wire);
-    drawLayer(foreground, "near");
-    onPlane("near", () => {
-      lanterns();
-      trenchCrew();
-    });
-    if (w >= 260)
-      for (const fraction of [0.33, 0.65])
-        light(w * fraction, h - 19, 96, LAMP, (0.94 + 0.06 * Math.sin(elapsed * 11)) * mix(0.35, 1.2, night), "near");
+    drawBunker();
     skyTracers("near");
     impactLights();
     light(pointer.x, pointer.y, 92, LAMP, 0.55 * pointer.power * mix(0.35, 1, night));
@@ -2352,6 +1726,7 @@
       sun: [sunX + place("sky")[0], sunY + place("sky")[1] + sunset, 1.5 * dawn * breath * (1 - smooth(night * 1.25))],
       camera: [camera.shakeX, camera.shakeY, camera.zoom],
       time: elapsed,
+      roof: bunker.roof() + place("near")[1],
       flash: still ? 0 : flash,
       exposure: still ? 1 : openedAt === null ? 0 : clamp01(t / (cinematic ? 0.55 : 0.4)),
       bars: cinematic ? 0.1 * (1 - smooth((t - 1.9) / 1.1)) : 0,
@@ -2412,10 +1787,8 @@
     sky = layer(terrain);
     roofLine = [skyline(townBack), skyline(townFront)];
     dropCoveredWindows();
-    foreground = layer((p) => {
-      trench(p);
-      trenchLight(p);
-    });
+    bunkerArt = layer(() => {});
+    bunker.paint({ ctx: bunkerArt.getContext("2d"), w, h, ground });
     measureTitle();
     draw();
   }

@@ -36,6 +36,7 @@ function createLighting(source, glow, repaint) {
       uniform vec3 skyTone, groundTone;
       uniform vec4 lights[${LIGHTS}], tints[${LIGHTS}];
       uniform int count;
+      uniform float roof;
       void main() {
         ivec2 p = ivec2(gl_FragCoord.xy);
         vec3 art = texelFetch(scene, p, 0).rgb, shine = texelFetch(glow, p, 0).rgb;
@@ -53,6 +54,8 @@ function createLighting(source, glow, repaint) {
           sum += tints[i].rgb * f * lights[i].w;
         }
         vec3 tone = mix(skyTone, groundTone, smoothstep(.42, .62, gl_FragCoord.y / size.y));
+        // Below the bunker's ceiling there is no night and no light from outside, only its own lamps.
+        if (gl_FragCoord.y > roof) { tone = vec3(1.); sum = vec3(0.); }
         // Lamps fill in the dark, and several of them together never burn out the picture.
         // A sky that is already bright has little room left, so a flare may drift past the sun.
         vec3 base = art * tone, more = art * sum + sum * .045;
@@ -105,7 +108,7 @@ function createLighting(source, glow, repaint) {
       uniform vec4 shocks[${SHOCKS}];
       uniform vec2 fires[${FIRES}];
       uniform vec3 camera;
-      uniform float scale, time, flash, exposure, bars, night;
+      uniform float scale, time, flash, exposure, bars, night, roof;
       vec3 pick(vec2 p) {
         // Crisp pixels at rest, smooth edges while the camera moves.
         vec2 cell = floor(p), c = fract(p) - .5;
@@ -123,6 +126,7 @@ function createLighting(source, glow, repaint) {
           if (s.w <= 0.) continue;
           vec2 d = p - s.xy;
           float r = length(d) + .001, band = (r - s.z) / (4. + s.z * .07), e = exp(-band * band) * s.w;
+          e *= smoothstep(roof - 4., roof - 14., p.y); // bends the air, not the walls of the bunker
           p -= d / r * e;
           ring += e;
         }
@@ -280,8 +284,8 @@ function createLighting(source, glow, repaint) {
     state.fires.slice(0, FIRES).forEach((fire, i) => fires.set(fire, i * 2));
 
     const { lit, rays, raysTemp, bloom0, bloom1, bloom2, temp0, temp1, temp2 } = targets;
-    const { skyTone, groundTone } = state;
-    pass("lit", lit, { scene: frameArt, glow: frameGlow }, { skyTone, groundTone, lights, tints, count });
+    const { skyTone, groundTone, roof } = state;
+    pass("lit", lit, { scene: frameArt, glow: frameGlow }, { skyTone, groundTone, lights, tints, count, roof });
     pass("bright", bloom0, { image: lit.id, glow: frameGlow });
     soften(bloom0, temp0, 1);
     pass("copy", bloom1, { image: bloom0.id });
@@ -295,7 +299,7 @@ function createLighting(source, glow, repaint) {
       "final",
       null,
       { image: lit.id, bloom0: bloom0.id, bloom1: bloom1.id, bloom2: bloom2.id, rays: rays.id },
-      { shocks, fires, camera, scale, time, flash, exposure, bars, night },
+      { shocks, fires, camera, scale, time, flash, exposure, bars, night, roof },
     );
   }
 

@@ -40,6 +40,7 @@ Skrypty działają na stronach sześciu gier oraz na stronie patrolu w GitHub Pa
 | Wejście tytułu i przycisków na ekranie głównym | [dist/seria/wejscie.js](dist/seria/wejscie.js) |
 | Światło, poświata, fale uderzeniowe i kamera | [dist/seria/swiatlo.js](dist/seria/swiatlo.js), źródła światła i pory dnia w [scena.js](dist/seria/scena.js) |
 | Pojazdy, samoloty, Goonsi, Kapitan Price i zrzut: wygląd, ruch, światła i dźwięki | [dist/seria/modele/](dist/seria/modele/) — `pojazdy.js`, `lot.js` i `postacie.js`, pozostałe pliki to wspólne narzędzia rysowania |
+| Miasto, pole i droga oraz schron z załogą i oświetleniem | [dist/seria/sceneria/](dist/seria/sceneria/) — `zaplecze.js` (horyzont i dalekie domy), `miasto.js` (bliskie domy), `przedpole.js`, `schron.js` i `zaloga.js`; `klocki.js` to wspólne narzędzia rysowania |
 | Wspólne style, ikona i animowana scena | [dist/wspolne/](dist/wspolne/) |
 | Opis przebiegu patrolu | [docs/flow-patrolu.html](docs/flow-patrolu.html) |
 
@@ -47,9 +48,11 @@ Skrypty działają na stronach sześciu gier oraz na stronie patrolu w GitHub Pa
 
 [Animacja](dist/seria/scena.js) zajmuje całą kartę startu, wyniku i archiwum. W prawym górnym rogu są przyciski dźwięku i pełnego ekranu. Pełny ekran włączony we wtyczce obejmuje całe okno, więc trwa podczas przechodzenia między grami i na podsumowaniu. Na ekranach Front Gier zamkniesz go przyciskiem lub klawiszem Esc, a w grach klawiszem F11. Klawisz **M** włącza lub wycisza dźwięk. Najedź na głośnik albo ustaw na nim fokus, aby zmienić głośność. Przechodzenie między panelami nie przerywa animacji ani dźwięku.
 
-Ekran główny zaczyna się [wejściem](dist/seria/wejscie.js): noc, litery uderzające po kolei, przelot odrzutowców i wschód słońca. Przyciski działają od pierwszej chwili, a dowolny klawisz lub kliknięcie kończy wejście. Potem scena przechodzi przez zachód słońca, noc z reflektorami i flarami oraz świt; pełny cykl trwa niecałe dwie minuty. Ruch myszy przesuwa kamerę, a kliknięcie w tło wywołuje ostrzał w tym miejscu.
+Ekran główny zaczyna się [wejściem](dist/seria/wejscie.js): noc, litery uderzające po kolei, przelot odrzutowców i wschód słońca. Przyciski działają od pierwszej chwili, a dowolny klawisz lub kliknięcie kończy wejście. Potem scena przechodzi przez zachód słońca, noc z reflektorami i flarami oraz świt; pełny cykl trwa niecałe dwie minuty. Ruch myszy przesuwa tło, a schron i droga stoją w miejscu. Kliknięcie w tło wywołuje ostrzał w tym miejscu.
 
 Przez scenę przechodzą po kolei wszystkie [modele](dist/seria/modele/), w losowej kolejności i bez powtórek w jednej rundzie. Po Kapitanie Price zawsze nadlatuje wezwany przez niego A-10. Aby zacząć od wybranego modelu, dopisz do adresu strony np. `?pojazd=himars`. Identyfikatory to pola `id` w plikach modeli.
+
+Pod drogą widać [schron](dist/seria/sceneria/schron.js). Oświetlają go tylko jego własne lampy, niezależnie od pory dnia. Mocny wybuch gasi prąd na ok. sekundę, potem lampy mrugają i zapalają się po kolei. Lampa naftowa i radiostacja działają dalej. Na wąskim ekranie schron ma mniej pomieszczeń.
 
 [Światło](dist/seria/swiatlo.js) liczy karta graficzna przez WebGL2. Bez niego widać tę samą scenę bez oświetlenia i pory nocnej.
 
